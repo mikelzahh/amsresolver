@@ -863,11 +863,22 @@ function renderPilot(body, detail) {
   ]
   const packages=detail.packages.map(p=>[p.delivery,p.created,p.rowsInPackage,p.launched?'Есть':'—',p.completed?'Есть':'—',
     [!p.rowsInPackage&&'Нет строк',!p.launched&&'Нет Launched',!p.completed&&'Нет Completed',p.hasError&&'Есть ошибка'].filter(Boolean).join(' · ')||'—'])
+  const queue=detail.queue
+  const queueAge=queue?.oldestAgeSeconds
+  const queueView=queue?'<div class="line"><h3>Просроченная очередь · M07</h3>'+
+    '<p>Порог '+fmt(queue.thresholdMinutes)+' мин. Проверяется вся очередь маршрута.</p>'+
+    '<div class="checklist"><div>Просрочено<strong>'+fmt(queue.count)+'</strong></div>'+
+    '<div>Возраст старейшей записи<strong>'+(queueAge==null?'—':
+      fmt(Math.floor(queueAge/86400))+' д '+fmt(Math.floor(queueAge/3600)%24)+' ч '+fmt(Math.floor(queueAge/60)%60)+' мин')+
+    '</strong></div></div></div>'+
+    (queue.keys.length?pilotTable('Ключи старейших записей',['DeliveryID','entityID','itemID','Наряд'],
+      queue.keys.map(key=>[key.deliveryId,key.entityId,key.itemId,key.workOrderId])):''):''
   body.innerHTML=`<div class=line><p>Период по дате создания пакета ${esc(detail.from)} – ${esc(detail.to)} включительно (время БД). SQL-опрос ${esc(new Date(detail.capturedAt).toLocaleString('ru'))}.</p>
     <div class=checklist>${cards.map(([name,value])=>`<div>${name}<strong>${value===null?dataBadge('unchecked'):fmt(value)}</strong></div>`).join('')}</div>
     <p>Ожидалось — нужен согласованный перечень обязательств. Отправлено — нужен результат исходящей попытки. Полнота отправки пока не рассчитывается.</p></div>
     <div class=line><h3>Технические отметки и расхождения</h3><div class=checklist style="margin-top:10px">${diagnostics.map(([name,value])=>`<div>${name}<strong>${fmt(value)}</strong></div>`).join('')}</div>
     </div>
+    ${queueView}
     ${pilotTable('Пакеты · расхождения в начале',['DeliveryID','Создан','Строк','Launched','Completed','Диагностика'],packages)}
     ${pilotTable('Зарегистрированные строки',['DeliveryID','entityID','itemID','Наряд','Пакет создан','Ошибка строки'],detail.rows.map(r=>[r.delivery,r.entity,r.item,r.workOrder,r.created,r.hasError?'Есть':'—']))}
     ${pilotTable('Ошибки получения пакета',['WeAreGoID','Время'],detail.early.map(r=>[r.observation,r.created]))}

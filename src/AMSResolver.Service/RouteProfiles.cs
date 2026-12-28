@@ -6,7 +6,8 @@ namespace AMSResolver.Service;
 
 public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
 public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
-    RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys);
+    RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys, RouteQueueCheck? QueueCheck);
+public sealed record RouteQueueCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
 
 public sealed partial class RouteProfiles(string directory)
@@ -53,7 +54,7 @@ public sealed partial class RouteProfiles(string directory)
                     if (string.IsNullOrWhiteSpace(sql))
                         throw new InvalidDataException("SQL-файл профиля пуст.");
 
-                    var expanded = Placeholder().Replace(sql, match => match.Groups[1].Value switch
+                    string Expand(string template) => Placeholder().Replace(template, match => match.Groups[1].Value switch
                     {
                         "rowsTable" => $"{Quote(entry.RowsSchema)}.{Quote(entry.RowsTable)}",
                         "packageKey" => Quote(entry.Keys.Package),
@@ -62,6 +63,18 @@ public sealed partial class RouteProfiles(string directory)
                         "itemKey" => Quote(entry.Keys.Item),
                         _ => throw new InvalidDataException("Неизвестный параметр в SQL-шаблоне.")
                     });
+                    var expanded = Expand(sql);
+                    RouteQueueCheck? queueCheck = null;
+                    if (entry.QueueCheck is { } queue)
+                    {
+                        if (queue.ThresholdMinutes is < 1 or > 525600 ||
+                            !SqlFileName().IsMatch(queue.QueryFile ?? ""))
+                            throw new InvalidDataException("Некорректная настройка порога или SQL-файла M07.");
+                        var queueSql = Expand(File.ReadAllText(Path.Combine(directory, queue.QueryFile!)));
+                        if (string.IsNullOrWhiteSpace(queueSql) || queueSql.Contains("{{", StringComparison.Ordinal))
+                            throw new InvalidDataException("Некорректный SQL-шаблон M07.");
+                        queueCheck = new(queue.ThresholdMinutes, queueSql);
+                    }
                     if (expanded.Contains("{{", StringComparison.Ordinal))
                         throw new InvalidDataException("Некорректный параметр в SQL-шаблоне.");
 
@@ -70,7 +83,7 @@ public sealed partial class RouteProfiles(string directory)
                     var sqlKeys = new RouteKeys(entry.Keys.Package is null ? null : Quote(entry.Keys.Package),
                         Quote(entry.Keys.Order), Quote(entry.Keys.Event), Quote(entry.Keys.Item));
                     if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
-                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys)))
+                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck)))
                         throw new InvalidDataException("Код маршрута указан дважды.");
                 }
                 current = new(next, null);
@@ -89,7 +102,8 @@ public sealed partial class RouteProfiles(string directory)
             throw new InvalidDataException("Некорректный SQL-идентификатор в профиле маршрута.");
 
     private sealed record RouteEntry(string? Code, string? ChannelId, string? Name, string? QueryFile,
-        string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys);
+        string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys, QueueEntry? QueueCheck);
+    private sealed record QueueEntry(string? QueryFile, int ThresholdMinutes);
 
     [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,29}\z")]
     private static partial Regex RouteCode();

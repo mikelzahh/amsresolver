@@ -12,12 +12,16 @@ public sealed record PilotPackage(string Delivery, DateTime Created, DateTime? L
 public sealed record PilotRow(string? Delivery, string? Entity, string? Item, string? WorkOrder,
     DateTime Created, bool HasError);
 public sealed record PilotError(string Observation, DateTime Created);
+public sealed record OverdueQueueKey(string DeliveryId, string? EntityId, string? ItemId, string? WorkOrderId);
+public sealed record OverdueQueue(int ThresholdMinutes, long Count, long? OldestAgeSeconds,
+    IReadOnlyList<OverdueQueueKey> Keys);
 public sealed record PilotDetail(string Channel, DateOnly From, DateOnly To, string Period,
     DateTime? LatestPackage, PilotTotals Totals, IReadOnlyList<PilotPackage> Packages,
     IReadOnlyList<PilotRow> Rows, IReadOnlyList<PilotError> Early, DateTimeOffset CapturedAt)
 {
     public long? Expected => null;
     public long? Sent => null;
+    public OverdueQueue? Queue { get; init; }
 }
 
 public sealed class SqlPilotSource(string connectionString)
@@ -72,7 +76,34 @@ public sealed class SqlPilotSource(string connectionString)
         while (await reader.ReadAsync(token))
             early.Add(new(ReadKey(reader, 0)!, reader.GetDateTime(1)));
 
-        return new(route.Code, from, to, period, latest, totals, packages, details, early, DateTimeOffset.UtcNow);
+        await reader.DisposeAsync();
+        OverdueQueue? queue = null;
+        if (route.QueueCheck is { } check)
+        {
+            await using var queueCommand = new SqlCommand(check.Sql, connection) { CommandTimeout = queryTimeout };
+            queueCommand.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
+            queueCommand.Parameters.Add("@thresholdMinutes", SqlDbType.Int).Value = check.ThresholdMinutes;
+            await using var queueReader = await queueCommand.ExecuteReaderAsync(token);
+            long count = 0;
+            long? oldestAgeSeconds = null;
+            var keys = new List<OverdueQueueKey>();
+            while (await queueReader.ReadAsync(token))
+            {
+                if (keys.Count == 0)
+                {
+                    count = queueReader.GetInt64(0);
+                    oldestAgeSeconds = queueReader.GetInt64(1);
+                }
+                keys.Add(new(ReadKey(queueReader, 2)!, ReadKey(queueReader, 3),
+                    ReadKey(queueReader, 4), ReadKey(queueReader, 5)));
+            }
+            queue = new(check.ThresholdMinutes, count, oldestAgeSeconds, keys);
+        }
+
+        return new(route.Code, from, to, period, latest, totals, packages, details, early, DateTimeOffset.UtcNow)
+        {
+            Queue = queue
+        };
     }
 
     private static async Task ExpectRowAsync(SqlDataReader reader, CancellationToken token)
