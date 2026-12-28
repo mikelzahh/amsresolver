@@ -91,7 +91,9 @@ public sealed class SqlMonitorSource(string connectionString)
         foreach (var (name, direction) in options.Directions)
             configuredDirections[Key(name)] = direction;
 
-        var result = channels.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry =>
+        var selected = options.ChannelIds.Select(Key).ToHashSet(StringComparer.Ordinal);
+        var result = channels.Where(entry => selected.Count == 0 || selected.Contains(entry.Key))
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry =>
         {
             var channel = entry.Value;
             string? direction = channel.Modes.Count switch

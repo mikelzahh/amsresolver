@@ -7,6 +7,7 @@ public sealed class MonitoringOptions
 {
     public int PollSeconds { get; set; } = 120;
     public int QueryTimeoutSeconds { get; set; } = 20;
+    public string[] ChannelIds { get; set; } = [];
     public Dictionary<string, string> Directions { get; set; } = new();
 }
 

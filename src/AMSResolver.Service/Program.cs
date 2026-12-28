@@ -11,8 +11,9 @@ builder.Services.AddOptions<MonitoringOptions>()
               "Invalid SQL polling interval or timeout.")
     .ValidateOnStart();
 
-var connectionString = builder.Configuration.GetConnectionString("Amos");
-if (string.IsNullOrWhiteSpace(connectionString))
+var historyReadOnly = builder.Configuration.GetValue<bool>("History:ReadOnly");
+var connectionString = historyReadOnly ? "" : builder.Configuration.GetConnectionString("Amos");
+if (!historyReadOnly && string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Set ConnectionStrings__Amos before launching AMSResolver.");
 
 var sql = new SqlConnectionStringBuilder(connectionString)
@@ -22,6 +23,7 @@ var sql = new SqlConnectionStringBuilder(connectionString)
 };
 builder.Services.AddSingleton(new SqlMonitorSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlPilotSource(sql.ConnectionString));
+builder.Services.AddSingleton(new SqlPackageSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlGenerationSource(sql.ConnectionString));
 var profileDirectory = builder.Configuration["RouteProfiles:Directory"];
 builder.Services.AddSingleton(new RouteProfiles(
@@ -45,7 +47,8 @@ if (!string.IsNullOrWhiteSpace(historySetting))
 builder.Services.AddSingleton(services =>
     new SqlHistoryStore(historyConnection, services.GetRequiredService<ILogger<SqlHistoryStore>>()));
 builder.Services.AddSingleton<MonitorState>();
-builder.Services.AddHostedService<MonitorWorker>();
+if (!historyReadOnly)
+    builder.Services.AddHostedService<MonitorWorker>();
 
 var app = builder.Build();
 var frontend = Path.Combine(AppContext.BaseDirectory, "prototype.html");
@@ -57,12 +60,14 @@ app.MapGet("/api/status", (MonitorState state, SqlHistoryStore history, HttpCont
     context.Response.Headers.CacheControl = "no-store";
     var result = state.Read();
     return Results.Ok(new { result.LastAttempt, lastSuccess = result.Snapshot?.CapturedAt,
-        result.ConsecutiveFailures, result.Error, isStale = result.Error is not null,
+        result.ConsecutiveFailures, result.Error, isStale = result.Error is not null, sourcePollingEnabled = !historyReadOnly,
         historyConfigured = history.Configured, historyWriteError = history.LastWriteError });
 });
 app.MapGet("/api/channels", (MonitorState state, IOptions<MonitoringOptions> options, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
+    if (historyReadOnly)
+        return Results.Json(new { error = "SQL-опрос отключён. Доступен просмотр истории." }, statusCode: 503);
     var result = state.Read();
     return Results.Json(new { result.Snapshot, result.LastAttempt, result.ConsecutiveFailures, result.Error, options.Value.PollSeconds }, statusCode: result.Snapshot is null ? 503 : 200);
 });
@@ -70,11 +75,13 @@ app.MapGet("/api/pilot/{code}", async (string code, string? period, SqlPilotSour
     IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
 {
     context.Response.Headers.CacheControl = "no-store";
+    if (historyReadOnly)
+        return Results.Json(new { error = "SQL-опрос отключён. Доступен просмотр истории." }, statusCode: 503);
     period ??= "latest";
     if (period is not ("latest" or "current"))
         return Results.NotFound();
     var catalog = profiles.Read();
-    if (!catalog.Routes.TryGetValue(code, out var profile))
+    if (!catalog.Routes.TryGetValue(code, out var profile) || !IsSelected(options.Value, profile.ChannelId))
         return catalog.Error is not null && catalog.Routes.Count == 0
             ? Results.Json(new { error = catalog.Error }, statusCode: 503)
             : Results.NotFound();
@@ -97,11 +104,11 @@ app.MapGet("/api/pilot/{code}", async (string code, string? period, SqlPilotSour
         return Results.Json(new { error = message }, statusCode: 503);
     }
 });
-app.MapGet("/api/routes", (RouteProfiles profiles, HttpContext context) =>
+app.MapGet("/api/routes", (RouteProfiles profiles, IOptions<MonitoringOptions> options, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     var catalog = profiles.Read();
-    return Results.Ok(new { routes = catalog.Routes.Values.Select(route =>
+    return Results.Ok(new { routes = catalog.Routes.Values.Where(route => IsSelected(options.Value, route.ChannelId)).Select(route =>
         new { route.Code, route.ChannelId, route.Name, route.Keys }), catalog.Error });
 });
 app.MapGet("/api/history/polls", (int? limit, SqlHistoryStore history, CancellationToken token) =>
@@ -109,6 +116,39 @@ app.MapGet("/api/history/polls", (int? limit, SqlHistoryStore history, Cancellat
 app.MapGet("/api/incidents", (int? limit, SqlHistoryStore history, CancellationToken token) =>
     ReadHistoryAsync(history, () => history.IncidentsAsync(limit ?? 50, token)));
 
+app.MapGet("/api/packages", async (string channel, string? deliveryId, string? profileCode,
+    MonitorState state, RouteProfiles profiles, SqlPackageSource source, IOptions<MonitoringOptions> options,
+    HttpContext context, CancellationToken token) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (historyReadOnly) return Results.Json(new { error = "SQL-опрос отключён. Доступен просмотр истории." }, statusCode: 503);
+    if (state.Read().Snapshot?.Channels.Any(item => item.ChannelId == channel) != true)
+        return Results.NotFound(new { error = "Канал отсутствует в каталоге проекта." });
+
+    decimal? id = null;
+    if (deliveryId is not null)
+    {
+        if (!SqlPackageSource.TryParseId(deliveryId, out var parsed))
+            return Results.BadRequest(new { error = "Укажите числовой DeliveryID." });
+        id = parsed;
+    }
+    try
+    {
+        var routes = profiles.Read().Routes.Values.Where(route => SameChannel(route.ChannelId, channel)
+            && route.RowsTable is not null && route.Keys.Package is not null).ToArray();
+        var profile = routes.FirstOrDefault(route => string.Equals(route.Code, profileCode, StringComparison.OrdinalIgnoreCase));
+        if (profile is null && routes.Length == 1) profile = routes[0];
+        var timeout = options.Value.QueryTimeoutSeconds;
+        var packages = await source.ReadAsync(channel, id, timeout, token);
+        var lines = id is null || packages.Count == 0 ? null
+            : profile is not null ? await source.ReadRowsAsync(profile, channel, id.Value, timeout, token)
+            : new PackageLines(routes.Length == 0 ? "Для этого канала не настроен профиль строк."
+                : "Выберите профиль строк для этого канала.", [], false);
+        return Results.Ok(new { packages, lines, profiles = routes.Select(route => new { route.Code, route.Name }) });
+    }
+    catch (SqlException error) { return Results.Json(new { error = $"Ошибка SQL Server ({error.Number})." }, statusCode: 503); }
+    catch (SourceConnectionException error) { return Results.Json(new { error = $"Ошибка подключения к SQL Server ({error.SqlNumber})." }, statusCode: 503); }
+});
 app.MapGet("/api/generation/{channel}", async (string channel, MonitorState state, SqlGenerationSource source,
     IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
 {
@@ -140,6 +180,12 @@ app.MapGet("/api/generation/{channel}/deliveries", async (string channel, string
 });
 
 app.Run();
+
+static bool IsSelected(MonitoringOptions options, string channel) => options.ChannelIds.Length == 0 ||
+    options.ChannelIds.Any(id => SameChannel(id.Trim(), channel));
+
+static bool SameChannel(string left, string right) =>
+    string.Equals(left.Replace('-', '_'), right.Replace('-', '_'), StringComparison.OrdinalIgnoreCase);
 
 static bool IsOutgoing(MonitorState state, string channel) => state.Read().Snapshot?.Channels.Any(item =>
     item.Direction == "outgoing" && string.Equals(item.ChannelId, channel, StringComparison.Ordinal)) == true;

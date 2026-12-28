@@ -6,7 +6,7 @@ namespace AMSResolver.Service;
 
 public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
 public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
-    RouteKeys Keys, string Sql);
+    RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
 
 public sealed partial class RouteProfiles(string directory)
@@ -65,8 +65,12 @@ public sealed partial class RouteProfiles(string directory)
                     if (expanded.Contains("{{", StringComparison.Ordinal))
                         throw new InvalidDataException("Некорректный параметр в SQL-шаблоне.");
 
+                    var table = entry.RowsSchema is null && entry.RowsTable is null ? null :
+                        $"{Quote(entry.RowsSchema)}.{Quote(entry.RowsTable)}";
+                    var sqlKeys = new RouteKeys(entry.Keys.Package is null ? null : Quote(entry.Keys.Package),
+                        Quote(entry.Keys.Order), Quote(entry.Keys.Event), Quote(entry.Keys.Item));
                     if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
-                        entry.ErrorElement, entry.Keys, expanded)))
+                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys)))
                         throw new InvalidDataException("Код маршрута указан дважды.");
                 }
                 current = new(next, null);

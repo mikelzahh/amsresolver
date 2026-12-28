@@ -82,6 +82,11 @@ body>main{width:calc(100% - var(--sidebar-width));max-width:none;margin:0 0 0 va
       <p class="sidebar-group-title sidebar-label" aria-hidden="true">Диагностика</p>
     <button type="button" aria-label="Срез amos_ii" title="Срез amos_ii" onclick="showAmosSnapshot()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM9 11h6m-6 4h6"/></svg><span class="sidebar-label">Срез amos_ii</span></button>
     </div>
+    <div class="sidebar-group" role="group" aria-label="История и инциденты">
+      <p class="sidebar-group-title sidebar-label" aria-hidden="true">История и инциденты</p>
+      <button type="button" aria-label="История опросов" title="История опросов" onclick="showHistory('polls')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2.4 5.7M4 6v6h6m2-4v4l3 2"/></svg><span class="sidebar-label">История опросов</span></button>
+      <button type="button" aria-label="Инциденты" title="Инциденты" onclick="showHistory('incidents')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3zm0 6v4m0 3h.01"/></svg><span class="sidebar-label">Инциденты</span></button>
+    </div>
   </nav>
   <button class="sidebar-control" id="sidebarToggle" type="button" aria-controls="appSidebar" aria-expanded="true" onclick="toggleSidebar()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14"/></svg><span class="sidebar-label">Свернуть меню</span></button>
 </aside>
@@ -170,7 +175,9 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&sidebarMobileOpen) closeSidebar()
 })
 renderSidebar()
+let historyRequest
 function nav(section) {
+  historyRequest?.abort()
   for (const [id,value] of Object.entries(monitorFilters)) {
     const field = document.getElementById(id)
     if (field) monitorFilters[id] = typeof value === 'boolean' ? field.checked : field.value
@@ -338,7 +345,7 @@ async function refreshRouteCatalog() {
   return changed
 }
 function routeDetailButton(route) {
-  return `<button type="button" class="link" data-detail-route="${esc(route.code)}" aria-label="Журнал пакетов ${esc(route.channelId)}${route.code===route.channelId?'':' · '+esc(route.name)}">Журнал пакетов ›</button>`
+  return `<button type="button" class="link" data-detail-route="${esc(route.code)}" aria-label="${routeCatalog.legacy?'Журнал пакетов':'Сверка'} ${esc(route.channelId)}${route.code===route.channelId?'':' · '+esc(route.name)}">${routeCatalog.legacy?'Журнал пакетов':'Сверка'} ›</button>`
 }
 root.addEventListener('click',event=>{
   const button=event.target.closest('button[data-detail-route]')
@@ -445,8 +452,10 @@ function renderJournalRows() {
     && (catalogFilter!=='empty' || row[1]===0))
   const focusedCode=document.activeElement?.dataset.detailRoute
   $('#journalBody').innerHTML=filtered.map(([channel,packages,launched,completed,errors,early,last,direction,disabled,directionSource,inCatalog,hasFilter,conflicting])=>{
-    const details=availableRoutes().filter(route=>channelKey(route.channelId)===channelKey(channel))
-      .map(routeDetailButton).join(' ')||'—'
+    const profileButtons=availableRoutes().filter(route=>channelKey(route.channelId)===channelKey(channel))
+      .map(routeDetailButton).join(' ')
+    const packageButton=routeCatalog.legacy?'':`<button type="button" class="link" data-package-channel="${esc(channel)}" aria-label="Журнал пакетов ${esc(channel)}">Журнал пакетов ›</button>`
+    const details=[packageButton,profileButtons].filter(Boolean).join(' ')||'—'
     return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Без признака отключения":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}${generationButton(channel,direction)}</td></tr>`
   }).join('')||'<tr><td colspan=9>'+(journalLive.snapshot||journalRows.length?'Каналы не найдены':'Данные каталога пока недоступны')+'</td></tr>'
   renderDetachedRoutes(query,onlyErrors||Boolean(catalogFilter))
@@ -834,7 +843,7 @@ async function loadPilot(route) {
     renderPilot(body,detail)
   } catch(error) {
     if (controller.signal.aborted) return
-    body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показана сводка за всё время.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
+    body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показана сводка за всё время.</p>${packageSnapshot(route)}</div>`
   }
 }
 function pilotTable(label,columns,records) {
@@ -938,6 +947,142 @@ function openGeneration(channel) {
     } finally { capture.disabled=submit.disabled=false }
   }
 }
+</script>
+<style>.history-detail{white-space:normal;min-width:210px}</style>
+<script>
+function showHistory(kind) {
+  const polls=kind==='polls'
+  nav(polls?4:5)
+  const title=polls?'История опросов':'Инциденты'
+  root.innerHTML=`<div class="row"><div><h1>${title}</h1><p>Последние 200 записей из хранилища истории. Время в UTC.</p></div><button id="historyReload" type="button">Обновить</button></div>
+    <section class="box" aria-label="${title}">
+      <div class="line actions" role="group" aria-label="Фильтры истории">
+        <label>Правило <select id="historyRule"><option value="">Все правила</option><option>M01</option><option>M09</option></select></label>
+        <label>Состояние <select id="historyOutcome"><option value="">Все состояния</option>${polls?'<option value="good">Успешно</option><option value="bad">Ошибка</option>':'<option value="open">Открыт</option><option value="closed">Закрыт</option>'}</select></label>
+        <span id="historyCount" class="muted" role="status"></span>
+      </div>
+      <p id="historyMessage" class="line" role="status" hidden></p>
+      <div class="scroll"><table><thead><tr>
+        ${(polls?['ID','Правило','Проверка','Время · UTC','Результат','Описание']:['ID','Правило','Проверка','Открыт · UTC','Последняя ошибка · UTC','Закрыт · UTC','Состояние','Описание']).map(label=>'<th scope="col">'+label+'</th>').join('')}
+      </tr></thead><tbody id="historyRows"></tbody></table></div>
+    </section>`
+  let records=null
+  const body=$('#historyRows'), count=$('#historyCount'), message=$('#historyMessage'), reload=$('#historyReload')
+  const outcome=row=>polls?(row.succeeded?'good':'bad'):(row.resolvedAt?'closed':'open')
+  function formatUtc(value) { return value?value.slice(0,19).replace('T',' '):'—' }
+  function status(row) {
+    return polls?(row.succeeded?tag(0,'Успешно'):tag(2,'Ошибка')):(row.resolvedAt?tag(0,'Закрыт'):tag(2,'Открыт'))
+  }
+  function filter() {
+    const rule=$('#historyRule').value, filterValue=$('#historyOutcome').value
+    const visible=(records??[]).filter(row=>(!rule||row.rule===rule)&&(!filterValue||outcome(row)===filterValue))
+    count.textContent=records===null?'':`Показано ${visible.length} из ${records.length}`
+    const limit=polls?6:8
+    if(!visible.length) {
+      body.innerHTML=`<tr><td colspan="${limit}">${records===null?'Записи пока недоступны':records.length?'По фильтрам записей нет':'Записей в истории нет'}</td></tr>`
+      return
+    }
+    body.innerHTML=visible.map(row=>`<tr><td>${esc(row.id)}</td><td><span class="code">${esc(row.rule)}</span></td><td>${esc(row.checkKey)}</td>
+      ${polls?`<td>${esc(formatUtc(row.observedAt))}</td>`:`<td>${esc(formatUtc(row.openedAt))}</td><td>${esc(formatUtc(row.lastFailureAt))}</td><td>${esc(formatUtc(row.resolvedAt))}</td>`}
+      <td>${status(row)}</td><td class="history-detail">${esc(row.detail??'—')}</td></tr>`).join('')
+  }
+  async function load() {
+    historyRequest?.abort()
+    const request=new AbortController()
+    historyRequest=request
+    reload.disabled=true
+    message.hidden=false
+    message.textContent='Читаем хранилище истории…'
+    try {
+      const response=await fetch(polls?'/api/history/polls?limit=200':'/api/incidents?limit=200',
+        {cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])})
+      if(response.status===404) throw new Error('В этом экземпляре API истории недоступен.')
+      const data=await response.json()
+      if(!response.ok||!Array.isArray(data)) throw new Error(data.error||'Не удалось прочитать историю.')
+      if(request.signal.aborted) return
+      records=data
+      message.hidden=true
+      filter()
+    } catch (error) {
+      if(request.signal.aborted) return
+      message.textContent=error.message+(records?' Показаны последние успешно загруженные данные.':'')
+      filter()
+    } finally { reload.disabled=false }
+  }
+  $('#historyRule').onchange=filter
+  $('#historyOutcome').onchange=filter
+  reload.onclick=load
+  load()
+}
+</script>
+<script>
+function openChannelPackages(channel) {
+  const closeRequest=new AbortController()
+  let currentRequest
+  let packageId=''
+  let profileCode=''
+  dlg.classList.add('sources')
+  dlg.addEventListener('close',()=>{closeRequest.abort();currentRequest?.abort();dlg.classList.remove('sources')},{once:true})
+  dlg.innerHTML=`<div class="row pad"><div><h2>Пакеты канала</h2><p>${esc(channel)}</p></div><button type="button" onclick="dlg.close()">Закрыть</button></div>
+    <form class="line actions" id="channelPackageSearch"><input name="delivery" aria-label="DeliveryID" pattern="[0-9]+" inputmode="numeric" placeholder="Поиск по DeliveryID">
+      <button type="submit">Найти пакет</button><button type="button" id="resetChannelPackages">Последние пакеты</button></form>
+    <div id="channelPackageBody"></div>`
+  const body=$('#channelPackageBody'), form=$('#channelPackageSearch')
+  async function load() {
+    currentRequest?.abort()
+    const request=new AbortController()
+    currentRequest=request
+    const params=new URLSearchParams({channel})
+    if(packageId) params.set('deliveryId',packageId)
+    if(profileCode) params.set('profileCode',profileCode)
+    body.innerHTML='<p class="line" role="status">Читаем журнал пакетов…</p>'
+    try {
+      const response=await fetch('/api/packages?'+params,{cache:'no-store',
+        signal:AbortSignal.any([closeRequest.signal,request.signal,AbortSignal.timeout(30000)])})
+      if(response.status===404 && !response.headers.get('content-type')?.includes('json'))
+        throw new Error('В этом экземпляре сервиса журнал пакетов недоступен.')
+      const data=await response.json()
+      if(!response.ok) throw new Error(data.error||'Журнал пакетов недоступен.')
+      if(request.signal.aborted||closeRequest.signal.aborted) return
+      const packages=data.packages.map(row=>`<tr>
+        <td><button class="link" type="button" data-delivery-id="${esc(row.deliveryId)}">${esc(row.deliveryId)}</button></td>
+        <td>${esc(row.created)}</td><td>${esc(row.launched??'—')}</td><td>${esc(row.completed??'—')}</td><td>${row.hasError?'Есть':'—'}</td>
+      </tr>`).join('')
+      const profileSelect=packageId&&data.profiles.length>1?`<label>Профиль строк
+        <select id="packageProfile"><option value="">Выберите профиль</option>${data.profiles.map(profile=>
+          `<option value="${esc(profile.code)}"${profile.code===profileCode?' selected':''}>${esc(profile.name)}</option>`).join('')}</select></label>`:''
+      const lines=data.lines
+      body.innerHTML=`<div class="line"><p>${packageId?'Пакет по указанному DeliveryID':'До 100 последних пакетов'} · Launched и Completed — технические отметки.</p>
+        <div class="scroll"><table><thead><tr><th>DeliveryID</th><th>Создан</th><th>Launched</th><th>Completed</th><th>Ошибка</th></tr></thead>
+        <tbody>${packages||'<tr><td colspan="5">Пакеты не найдены</td></tr>'}</tbody></table></div></div>
+        ${lines?`<section class="line"><h3>Строки пакета ${esc(packageId)}</h3>${profileSelect}
+          ${lines.error?`<p role="status">${esc(lines.error)}</p>`:
+            `<p>${lines.truncated?'Показаны первые 100 строк.':`Показано строк: ${lines.rows.length}`}</p>
+            <div class="scroll"><table><thead><tr><th>Событие</th><th>Строка</th><th>Документ или наряд</th><th>Ошибка</th></tr></thead>
+            <tbody>${lines.rows.map(row=>`<tr><td>${esc(row.event??'—')}</td><td>${esc(row.item??'—')}</td><td>${esc(row.document??'—')}</td><td>${row.hasError?'Есть':'—'}</td></tr>`).join('')||'<tr><td colspan="4">Строки не найдены</td></tr>'}</tbody></table></div>`}
+        </section>`:''}`
+      const select=$('#packageProfile')
+      if(select) select.onchange=()=>{ profileCode=select.value;load() }
+    } catch (error) {
+      if(!request.signal.aborted&&!closeRequest.signal.aborted)
+        body.innerHTML=`<p class="line err" role="alert">${esc(error.message)}</p>`
+    }
+  }
+  body.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-delivery-id]')
+    if(button) { packageId=button.dataset.deliveryId;form.elements.delivery.value=packageId;load() }
+  })
+  form.onsubmit=event=>{event.preventDefault();packageId=form.elements.delivery.value.trim();load()}
+  $('#resetChannelPackages').onclick=()=>{form.reset();packageId='';profileCode='';load()}
+  dlg.showModal()
+  load()
+}
+root.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-package-channel]')
+  if(button) openChannelPackages(button.dataset.packageChannel)
+})
+</script>
+<script>
 home()
 </script>
 </html>
