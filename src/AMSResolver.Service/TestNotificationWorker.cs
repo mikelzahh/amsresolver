@@ -49,10 +49,7 @@ internal sealed class TestNotificationWorker(
             {
                 foreach (var (eventId, entry) in queue.Events.Where(item => !item.Value.Delivered).ToArray())
                 {
-                    using var response = await http.PostAsJsonAsync(webhook, entry.Payload, stoppingToken);
-                    response.EnsureSuccessStatusCode();
-                    queue.Events[eventId] = entry with { Delivered = true };
-                    Save(path, queue);
+                    await DeliverAsync(http, path, queue, eventId, entry, stoppingToken);
                 }
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested &&
@@ -63,6 +60,40 @@ internal sealed class TestNotificationWorker(
 
             await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
         }
+    }
+
+    private async Task DeliverAsync(HttpClient http, string path, QueueState queue, string eventId,
+        QueueEntry entry, CancellationToken token)
+    {
+        var attempts = entry.Attempts ?? [];
+        var attempt = new DeliveryAttempt(attempts.Count + 1, DateTimeOffset.UtcNow, null, null, null);
+        attempts.Add(attempt);
+        queue.Events[eventId] = entry with { Attempts = attempts };
+        Save(path, queue);
+
+        int? status = null;
+        try
+        {
+            using var response = await http.PostAsJsonAsync(webhook, entry.Payload, token);
+            status = (int)response.StatusCode;
+            response.EnsureSuccessStatusCode();
+        }
+        catch (Exception error) when (!token.IsCancellationRequested &&
+            error is HttpRequestException or TaskCanceledException)
+        {
+            attempts[^1] = attempt with
+            {
+                FinishedAt = DateTimeOffset.UtcNow,
+                HttpStatus = status,
+                Outcome = status.HasValue ? "http-error" : error is TaskCanceledException ? "timeout" : "transport-error"
+            };
+            Save(path, queue);
+            throw;
+        }
+
+        attempts[^1] = attempt with { FinishedAt = DateTimeOffset.UtcNow, HttpStatus = status, Outcome = "delivered" };
+        queue.Events[eventId] = entry with { Attempts = attempts, Delivered = true };
+        Save(path, queue);
     }
 
     private static bool Enqueue(QueueState queue, IncidentLog incident, string transition, DateTime occurredAt)
@@ -84,7 +115,9 @@ internal sealed class TestNotificationWorker(
     }
 
     private sealed record QueueState(string Webhook, string CheckKey, Dictionary<string, QueueEntry> Events);
-    private sealed record QueueEntry(Notification Payload, bool Delivered);
+    private sealed record QueueEntry(Notification Payload, bool Delivered, List<DeliveryAttempt>? Attempts = null);
+    private sealed record DeliveryAttempt(int Number, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt,
+        int? HttpStatus, string? Outcome);
     private sealed record Notification(string EventId, long IncidentId, string CheckKey, string Rule,
         string Transition, DateTime OccurredAt);
 }
