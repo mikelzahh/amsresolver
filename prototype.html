@@ -447,7 +447,7 @@ function renderJournalRows() {
   $('#journalBody').innerHTML=filtered.map(([channel,packages,launched,completed,errors,early,last,direction,disabled,directionSource,inCatalog,hasFilter,conflicting])=>{
     const details=availableRoutes().filter(route=>channelKey(route.channelId)===channelKey(channel))
       .map(routeDetailButton).join(' ')||'—'
-    return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Без признака отключения":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}</td></tr>`
+    return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Без признака отключения":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}${generationButton(channel,direction)}</td></tr>`
   }).join('')||'<tr><td colspan=9>'+(journalLive.snapshot||journalRows.length?'Каналы не найдены':'Данные каталога пока недоступны')+'</td></tr>'
   renderDetachedRoutes(query,onlyErrors||Boolean(catalogFilter))
   if(focusedCode) [...root.querySelectorAll('button[data-detail-route]')]
@@ -621,7 +621,6 @@ function profileCoverageRow(route,index,{counts,issues,unknown}) {
     <td class=ratio>${ratio===null?dataBadge('empty'):`<b>${ratio.toLocaleString('ru',{maximumFractionDigits:2})} %</b><div class=track><i style="width:${ratio}%"></i></div>`}</td>
     <td><div class=actions>${indicators.join('')}</div></td><td><button type=button class=link aria-label="Сверка отправки ${esc(route.code)}">Сверка отправки ›</button></td></tr>`
 }
-home()
 </script><style>
 .demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
@@ -865,4 +864,80 @@ function renderPilot(body, detail) {
     ${pilotTable('Ошибки получения пакета',['WeAreGoID','Время'],detail.early.map(r=>[r.observation,r.created]))}
     <div class=line><small>В каждом списке до 40 записей. Счётчики относятся ко всему выбранному периоду.</small></div>`
 }
-</script></html>
+</script>
+<script>
+function generationButton(channel,direction) {
+  if(direction!=='Исходящий' || location.protocol==='file:' || routeCatalog.legacy) return ''
+  return `<button type="button" class="link" data-generation-channel="${esc(channel)}">Генерация ›</button>`
+}
+root.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-generation-channel]')
+  if(button) openGeneration(button.dataset.generationChannel)
+})
+function openGeneration(channel) {
+  const request=new AbortController()
+  let baseline
+  dlg.classList.add('sources')
+  dlg.addEventListener('close',()=>{ request.abort();dlg.classList.remove('sources') },{once:true})
+  dlg.innerHTML=`<div class="row pad"><div><h2>Проверка генерации пакета</h2><p>${esc(channel)}</p></div><button type="button" onclick="dlg.close()">Закрыть</button></div>
+    <div class=line><p>Снимок фиксирует кандидатов и последний DeliveryID. Выполняются только запросы чтения.</p>
+    <button id="captureGeneration" type="button">Снять показания до запуска</button><div id="generationBaseline" role="status"></div></div>
+    <form class=line id="generationCheck" hidden>
+      <label>Когда оператор наблюдал запуск Datagram (время SQL Server)
+        <input id="generationLaunchAt" type="datetime-local" step="1" required>
+      </label>
+      <p>Укажите время фактического запуска из журнала или по наблюдению. Появление пакета после этого времени само по себе не доказывает связь с конкретным запуском.</p>
+      <button class="primary" type="submit">Проверить новые DeliveryID</button>
+    </form><div class=line id="generationResult" role="status" hidden></div>`
+  dlg.showModal()
+  const capture=$('#captureGeneration'), form=$('#generationCheck'), info=$('#generationBaseline'), result=$('#generationResult')
+  async function get(suffix='') {
+    const response=await fetch('/api/generation/'+encodeURIComponent(channel)+suffix,{
+      cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(30000)])
+    })
+    if(response.status===404) throw new Error('В текущем каталоге нет исходящего маршрута или эта версия сервиса не поддерживает проверку.')
+    const data=await response.json()
+    if(!response.ok) throw new Error(data.error||'SQL-источник недоступен.')
+    return data
+  }
+  capture.onclick=async()=>{
+    capture.disabled=true
+    form.hidden=true
+    result.hidden=true
+    info.textContent='Выполняем SELECT…'
+    try {
+      baseline=await get()
+      const label=baseline.candidates===null?'Не проверено':fmt(baseline.candidates)
+      const sample=baseline.sample.length?`<p>Примеры entityID (до 40): ${baseline.sample.map(esc).join(', ')}</p>`:''
+      info.innerHTML=`<p>Кандидатов на выгрузку · <b>${label}</b></p>
+        <p>Исходный DeliveryID · ${esc(baseline.lastDeliveryId??'Пакетов ещё не было')} · Снято ${esc(baseline.capturedAt.replace('T',' '))}</p>
+        ${baseline.candidateError?`<p class="err">${esc(baseline.candidateError)}</p>`:''}${sample}`
+      form.reset()
+      form.hidden=false
+    } catch(error) {
+      if(!request.signal.aborted) info.textContent=error.message
+    } finally { capture.disabled=false }
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    if(!baseline) return
+    const params=new URLSearchParams({capturedAt:baseline.capturedAt,launchAt:$('#generationLaunchAt').value})
+    if(baseline.lastDeliveryId!==null) params.set('afterId',baseline.lastDeliveryId)
+    const submit=form.querySelector('button')
+    capture.disabled=submit.disabled=true
+    result.hidden=false
+    result.textContent='Проверяем журнал пакетов…'
+    try {
+      const observed=await get('/deliveries?'+params)
+      const ids=observed.packages.map(packet=>[packet.deliveryId,packet.created.replace('T',' ')])
+      result.innerHTML=`<h3>${observed.newPackages?'Появились новые пакеты · '+fmt(observed.newPackages):'Новые пакеты пока не появились'}</h3>
+        <p>Проверено до ${esc(observed.checkedAt.replace('T',' '))} по времени SQL Server.</p>
+        ${ids.length?pilotTable('Новые пакеты',['DeliveryID','Создан'],ids):'<p>Это наблюдение о журнале. Причина отсутствия пакета по этой проверке не определяется.</p>'}`
+    } catch(error) {
+      if(!request.signal.aborted) result.textContent=error.message
+    } finally { capture.disabled=submit.disabled=false }
+  }
+}
+home()
+</script>
+</html>

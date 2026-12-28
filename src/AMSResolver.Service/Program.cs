@@ -1,4 +1,5 @@
 using AMSResolver.Service;
+using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 
@@ -21,6 +22,7 @@ var sql = new SqlConnectionStringBuilder(connectionString)
 };
 builder.Services.AddSingleton(new SqlMonitorSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlPilotSource(sql.ConnectionString));
+builder.Services.AddSingleton(new SqlGenerationSource(sql.ConnectionString));
 var profileDirectory = builder.Configuration["RouteProfiles:Directory"];
 builder.Services.AddSingleton(new RouteProfiles(
     Path.GetFullPath(profileDirectory ?? "Routes", AppContext.BaseDirectory)));
@@ -73,4 +75,45 @@ app.MapGet("/api/routes", (RouteProfiles profiles, HttpContext context) =>
     return Results.Ok(new { routes = catalog.Routes.Values.Select(route =>
         new { route.Code, route.ChannelId, route.Name, route.Keys }), catalog.Error });
 });
+app.MapGet("/api/generation/{channel}", async (string channel, MonitorState state, SqlGenerationSource source,
+    IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (!IsOutgoing(state, channel)) return Results.NotFound();
+    try { return Results.Ok(await source.CaptureAsync(channel, options.Value.QueryTimeoutSeconds, token)); }
+    catch (SqlException error) { return GenerationUnavailable(error.Number); }
+    catch (ArgumentException) { return Results.BadRequest(new { error = "Код канала не поддерживается." }); }
+});
+app.MapGet("/api/generation/{channel}/deliveries", async (string channel, string? afterId, string capturedAt,
+    string launchAt, MonitorState state, SqlGenerationSource source, IOptions<MonitoringOptions> options,
+    HttpContext context, CancellationToken token) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (!IsOutgoing(state, channel)) return Results.NotFound();
+    decimal? baseline = null;
+    if (afterId is not null)
+    {
+        if (!decimal.TryParse(afterId, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+            return Results.BadRequest(new { error = "Некорректный DeliveryID исходного снимка." });
+        baseline = parsed;
+    }
+    if (!TrySqlTime(capturedAt, out var captured) || !TrySqlTime(launchAt, out var launch) || launch < captured)
+        return Results.BadRequest(new { error = "Укажите время фактического запуска в часовом поясе SQL Server после исходного снимка." });
+    try { return Results.Ok(await source.ObserveAsync(channel, baseline, captured, launch,
+        options.Value.QueryTimeoutSeconds, token)); }
+    catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
+    catch (SqlException error) { return GenerationUnavailable(error.Number); }
+});
+
 app.Run();
+
+static bool IsOutgoing(MonitorState state, string channel) => state.Read().Snapshot?.Channels.Any(item =>
+    item.Direction == "outgoing" && string.Equals(item.ChannelId, channel, StringComparison.Ordinal)) == true;
+
+static bool TrySqlTime(string value, out DateTime result) =>
+    DateTime.TryParseExact(value,
+        ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF"],
+        CultureInfo.InvariantCulture, DateTimeStyles.None, out result);
+
+static IResult GenerationUnavailable(int code) =>
+    Results.Json(new { error = $"Проверка генерации недоступна. Ошибка SQL Server ({code})." }, statusCode: 503);
