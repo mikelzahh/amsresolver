@@ -367,7 +367,7 @@ function renderDetachedRoutes(query,filteredOut) {
 }
 function journalPanel() {
   const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
-  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p><p id=routeCatalogStatus class=err role=status hidden></p></div></div>
+  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p><p id=routeCatalogStatus class=err role=status hidden></p><p id=datagramServiceStatus role=status></p></div></div>
     <div class=metrics id=journalMetrics>${[['Каналы',journalRows.length],['Отключены в настройках',journalRows.filter(row=>row[8]).length],['Без пакетов',journalRows.filter(row=>!row[1]).length],['Пакеты',sums[0]],['Пакеты с ошибкой',sums[1]],['Ошибки получения пакета',sums[2]]].map(([label,n])=>`<div class=metric><span>${label}</span><b>${fmt(journalRows.length||journalLive.snapshot?n:null)}</b></div>`).join('')}</div>
     <div class="line actions journal-toolbar" role="group" aria-label="Фильтры каталога"><input type=search aria-label="Поиск по журналу" id=journalSearch placeholder="Код или имя канала" oninput="renderJournalRows()"><label><input type=checkbox id=onlyJournalErrors onchange="renderJournalRows()"> Только с ошибками</label><select aria-label="Состояние каталога" id=journalState onchange="renderJournalRows()"><option value="">Все каналы</option><option value="disabled">Отключённые</option><option value="empty">Без пакетов</option></select></div>
     <div class=scroll tabindex=0 aria-label="Журнал каналов"><table><thead><tr><th>Канал</th><th>Направление и настройка</th><th class=right>Пакеты</th><th class=right>Launched</th><th class=right>Completed</th><th class=right>Пакеты с ошибкой</th><th class=right>Ошибки получения пакета</th><th>Последний пакет</th><th>Журнал пакетов</th></tr></thead><tbody id=journalBody></tbody></table></div><div class=line id=detachedRoutes hidden></div>
@@ -957,7 +957,7 @@ function showHistory(kind) {
   root.innerHTML=`<div class="row"><div><h1>${title}</h1><p>Последние 200 записей из хранилища истории. Время в UTC.</p></div><button id="historyReload" type="button">Обновить</button></div>
     <section class="box" aria-label="${title}">
       <div class="line actions" role="group" aria-label="Фильтры истории">
-        <label>Правило <select id="historyRule"><option value="">Все правила</option><option>M01</option><option>M09</option></select></label>
+        <label>Правило <select id="historyRule"><option value="">Все правила</option><option>M01</option><option>M02</option><option>M09</option></select></label>
         <label>Состояние <select id="historyOutcome"><option value="">Все состояния</option>${polls?'<option value="good">Успешно</option><option value="bad">Ошибка</option>':'<option value="open">Открыт</option><option value="closed">Закрыт</option>'}</select></label>
         <span id="historyCount" class="muted" role="status"></span>
       </div>

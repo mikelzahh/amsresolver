@@ -47,29 +47,40 @@ if (!string.IsNullOrWhiteSpace(historySetting))
 builder.Services.AddSingleton(services =>
     new SqlHistoryStore(historyConnection, services.GetRequiredService<ILogger<SqlHistoryStore>>()));
 builder.Services.AddSingleton<MonitorState>();
+builder.Services.AddSingleton<DatagramServiceState>();
+var datagramServiceName = builder.Configuration["Datagram:WindowsServiceName"]?.Trim();
+var datagramPollSeconds = builder.Configuration.GetValue("Datagram:PollSeconds", 30);
+if (datagramServiceName?.Length > 80 || datagramPollSeconds is < 5 or > 3600)
+    throw new InvalidOperationException("Invalid Datagram service name or poll interval.");
 if (!historyReadOnly)
+{
     builder.Services.AddHostedService<MonitorWorker>();
+    if (!string.IsNullOrEmpty(datagramServiceName))
+        builder.Services.AddHostedService(services => new DatagramServiceWorker(datagramServiceName,
+            datagramPollSeconds, services.GetRequiredService<DatagramServiceState>(),
+            services.GetRequiredService<SqlHistoryStore>(), services.GetRequiredService<ILogger<DatagramServiceWorker>>()));
+}
 
 var app = builder.Build();
 var frontend = Path.Combine(AppContext.BaseDirectory, "prototype.html");
 app.MapGet("/", () => Results.File(frontend, "text/html; charset=utf-8"));
 app.MapGet("/prototype.html", () => Results.File(frontend, "text/html; charset=utf-8"));
 app.MapGet("/AMSResolver_snapshot.local.js", () => Results.NoContent());
-app.MapGet("/api/status", (MonitorState state, SqlHistoryStore history, HttpContext context) =>
+app.MapGet("/api/status", (MonitorState state, SqlHistoryStore history, DatagramServiceState datagram, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     var result = state.Read();
     return Results.Ok(new { result.LastAttempt, lastSuccess = result.Snapshot?.CapturedAt,
         result.ConsecutiveFailures, result.Error, isStale = result.Error is not null, sourcePollingEnabled = !historyReadOnly,
-        historyConfigured = history.Configured, historyWriteError = history.LastWriteError });
+        historyConfigured = history.Configured, historyWriteError = history.LastWriteError, datagram = datagram.Read() });
 });
-app.MapGet("/api/channels", (MonitorState state, IOptions<MonitoringOptions> options, HttpContext context) =>
+app.MapGet("/api/channels", (MonitorState state, DatagramServiceState datagram, IOptions<MonitoringOptions> options, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     if (historyReadOnly)
         return Results.Json(new { error = "SQL-опрос отключён. Доступен просмотр истории." }, statusCode: 503);
     var result = state.Read();
-    return Results.Json(new { result.Snapshot, result.LastAttempt, result.ConsecutiveFailures, result.Error, options.Value.PollSeconds }, statusCode: result.Snapshot is null ? 503 : 200);
+    return Results.Json(new { result.Snapshot, result.LastAttempt, result.ConsecutiveFailures, result.Error, options.Value.PollSeconds, datagram = datagram.Read() }, statusCode: result.Snapshot is null ? 503 : 200);
 });
 app.MapGet("/api/pilot/{code}", async (string code, string? period, SqlPilotSource source, RouteProfiles profiles, SqlHistoryStore history,
     IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
