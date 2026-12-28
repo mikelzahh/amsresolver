@@ -474,15 +474,78 @@ function demoPackageList(route) {
   return `<section class=line aria-labelledby=demoPackageHeading>
     <h3 id=demoPackageHeading>Демопакеты канала ${esc(route.code)}</h3>
     <p>Учебные записи. Они не входят в показатели сохранённого среза и не зависят от выбранного периода.</p>
-    ${packets.map(packet=>`<details>
-      <summary>${esc(packet.id)} · ${esc(packet.time)} · ${tag(packet.tone,packet.state)}</summary>
+    <div class=actions>
+      <input id=demoPackageSearch type=search placeholder="Например, ДЕМО-219-01" aria-label="Поиск по ID пакета" aria-controls=demoPackageResults oninput="filterDemoPackages(this)">
+      <label><input id=demoPackageErrors type=checkbox aria-controls=demoPackageResults onchange="filterDemoPackages(this)"> Только с ошибками</label>
+      <select id=demoPackageStatus aria-label="Статус демопакета" aria-controls=demoPackageResults onchange="filterDemoPackages(this)">
+        <option value="">Все статусы</option>
+        ${[...new Set(packets.map(packet=>packet.state))].map(state=>`<option value="${esc(state)}">${esc(state)}</option>`).join('')}
+      </select>
+      <select id=demoPackageSort aria-label="Сортировка демопакетов" aria-controls=demoPackageResults onchange="sortDemoPackages(this)">
+        <option value="time-desc">Сначала новые</option>
+        <option value="time-asc">Сначала старые</option>
+        <option value="errors-desc">Больше ошибок</option>
+        <option value="errors-asc">Меньше ошибок</option>
+      </select>
+      <button type=button onclick="resetDemoPackageFilters(this)">Сбросить</button>
+      <span class=muted id=demoPackageCount role=status>Показано ${packets.length} из ${packets.length}</span>
+    </div>
+    <div id=demoPackageResults>
+    ${packets.map(packet=>`<details data-package-id="${esc(packet.id)}" data-has-errors="${packet.errors.length > 0}" data-package-status="${esc(packet.state)}" data-package-time="${demoPackageTimeKey(packet.time)}" data-error-count="${packet.errors.length}">
+      <summary>${esc(packet.id)} · ${esc(packet.time)} · ${tag(packet.tone,packet.state)} <span class="${packet.errors.length?'err':'muted'}">Ошибок: ${fmt(packet.errors.length)}</span> <span class=muted>· Строк: ${fmt(packet.rows)}</span></summary>
       <p>Строк в пакете: <b>${fmt(packet.rows)}</b></p>
       ${packet.errors.length?`<div class=scroll><table aria-label="Ошибки пакета ${esc(packet.id)}">
         <thead><tr><th>itemID</th><th>Ошибка</th></tr></thead>
         <tbody>${packet.errors.map(error=>`<tr><td>${esc(error.item)}</td><td>${esc(error.message)}</td></tr>`).join('')}</tbody>
       </table></div>`:'<p>В демопакете ошибки не зарегистрированы.</p>'}
     </details>`).join('')}
+      <p id=demoPackageEmpty hidden>Подходящих пакетов нет.</p>
+    </div>
   </section>`
+}
+function demoPackageTimeKey(time) {
+  const [date,clock] = time.split(' ')
+  return date.split('.').reverse().join('-') + 'T' + clock
+}
+function sortDemoPackages(control) {
+  const section = control.closest('section')
+  const [field,direction] = section.querySelector('#demoPackageSort').value.split('-')
+  const results = section.querySelector('#demoPackageResults')
+  const packets = [...results.querySelectorAll('[data-package-id]')]
+  packets.sort((a,b) => {
+    const newestFirst = b.dataset.packageTime.localeCompare(a.dataset.packageTime)
+    if (field === 'time') return direction === 'asc' ? -newestFirst : newestFirst
+    const moreErrorsFirst = Number(b.dataset.errorCount) - Number(a.dataset.errorCount)
+    return (direction === 'asc' ? -moreErrorsFirst : moreErrorsFirst) || newestFirst
+  })
+  const empty = section.querySelector('#demoPackageEmpty')
+  for (const packet of packets) results.insertBefore(packet,empty)
+}
+function resetDemoPackageFilters(control) {
+  const section = control.closest('section')
+  section.querySelector('#demoPackageSearch').value = ''
+  section.querySelector('#demoPackageErrors').checked = false
+  section.querySelector('#demoPackageStatus').value = ''
+  section.querySelector('#demoPackageSort').value = 'time-desc'
+  sortDemoPackages(control)
+  filterDemoPackages(control)
+}
+function filterDemoPackages(control) {
+  const section = control.closest('section')
+  const query = section.querySelector('#demoPackageSearch').value.trim().toLowerCase()
+  const onlyErrors = section.querySelector('#demoPackageErrors').checked
+  const status = section.querySelector('#demoPackageStatus').value
+  const packages = section.querySelectorAll('[data-package-id]')
+  let shown = 0
+  for (const packet of packages) {
+    const matches = packet.dataset.packageId.toLowerCase().includes(query) &&
+      (!onlyErrors || packet.dataset.hasErrors === 'true') &&
+      (!status || packet.dataset.packageStatus === status)
+    packet.hidden = !matches
+    if (matches) shown++
+  }
+  section.querySelector('#demoPackageCount').textContent = `Показано ${shown} из ${packages.length}`
+  section.querySelector('#demoPackageEmpty').hidden = shown !== 0
 }
 function packageSnapshot(route) {
   const entry = journalRows.find(row => row[0] === route.source)
