@@ -1,5 +1,6 @@
 <!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMSResolver · Стенд</title>
 <style>
+.demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
 .data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 .data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
@@ -11,8 +12,87 @@ nav button[aria-current=page]{color:#e4fffa;background:#1a4553;border-color:#4cd
 @media(prefers-reduced-motion:reduce){nav button{transition:none}}.demo{color:#ffdc91;background:#ffffff10;border:1px solid #ffffff26;padding:4px 9px;border-radius:5px;font-size:12px;margin-left:auto}main{padding-top:30px;padding-bottom:50px}h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-.8px}h2{font-size:18px;letter-spacing:-.3px}h3{font-size:15px}p,small,.muted{color:#627489}p{margin-top:7px;line-height:1.55}small{display:block;font-size:13px;margin-top:5px}b{font-weight:600}.primary{background:#007c72;color:white;border-color:#007c72}.primary:hover{background:#05675f}.box{background:white;border:1px solid #dee5ec;border-radius:13px;overflow:hidden;box-shadow:0 2px 3px #16375204;margin-top:22px}.pad{padding:21px 24px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:20px 16px;border-top:1px solid #e6ecf1}th{font-size:12px;font-weight:600;color:#5a6e83;padding-block:12px;background:#f8fafc}td:first-child,th:first-child{padding-left:24px}tr[onclick],.item{cursor:pointer}.code{background:#ebf0f7;color:#405976;border-radius:7px;padding:8px;font:600 14px Consolas,monospace}.tag{display:inline-flex;font-size:13px;font-weight:600;gap:7px;padding:5px 10px;border-radius:6px;color:#08765d;background:#e4f7ef}.tag:before,.dot{content:"";width:7px;height:7px;background:currentColor;border-radius:50%;display:inline-block}.s2{color:#b73542;background:#ffebed}.s1{color:#965708;background:#fff2d6}.s3{color:#556781;background:#edf1f7}.strip{display:flex;gap:3px;height:27px;align-items:stretch}.strip i{width:5px;border-radius:2px;background:#48b69f}.strip .c2{background:#e95a63}.strip .c1{background:#e8a534}.strip .c3{background:#dce4ec}.split{display:grid;grid-template-columns:1.8fr 1fr;gap:20px}.item,.line{padding:18px 24px;border-top:1px solid #e6ecf1}.item .flex{align-items:flex-start}.link{color:#00786e;background:none;border:0;padding:5px}.right{text-align:right}.arrow{color:#768aa2;font-size:20px}.legend{font-size:12px;color:#65788c}.legend i{margin-right:5px}.icon{width:35px;height:35px;display:grid;place-items:center;border-radius:9px;font-size:19px;font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}label{display:block;font-weight:600;font-size:13px}label input:not([type=checkbox]),label select{width:100%;display:block;margin-top:7px;font-weight:400;font-size:14px}input[type=checkbox]{accent-color:#007c72;width:17px;height:17px;vertical-align:middle}.wide{grid-column:1/-1}.wizard{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;align-items:start}.step{display:flex;align-items:center;text-align:left;width:100%;gap:11px;border:0;padding:15px;color:#566a80}.step.on{background:#e5f6f2;color:#006c61}.step span{border-radius:50%;background:#eef2f6;padding:6px 10px}.on span{background:#007c72;color:white}.note{background:#eef5fb;padding:15px 18px;border-radius:8px;color:#435e77;line-height:1.55}.rule{padding:15px 0;border-bottom:1px solid #e2e9ee}.rule input[type=number]{width:83px}.rule label{font-size:15px}.rule small{margin-left:27px}.rule:last-child{border:0}dialog{border:none;border-radius:14px;padding:0;width:610px;color:inherit}dialog::backdrop{background:#0b223c70}.err{color:#b73542}button:disabled{opacity:.45;cursor:default}#msg{color:#ac3240}svg{vertical-align:middle}.foot{border-top:1px solid #e3eaf0}.num{font-size:23px;font-weight:600}.stats{display:flex;gap:30px}.stats div{min-width:80px}summary{cursor:pointer;color:#00786e;font-weight:600}details{margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:930px){nav{gap:12px;overflow:auto;white-space:nowrap}.brand{margin:0}.role{display:none}.split,.wizard{grid-template-columns:1fr;gap:0}.steps{display:flex;overflow:auto}.step{white-space:nowrap;width:auto}.pad,.item,.line{padding:16px}.grid{grid-template-columns:1fr}.stats{flex-wrap:wrap;gap:12px}h1{font-size:24px}.strip i{width:4px}main{padding-top:20px}}
 </style>
-<script src="AMSResolver_snapshot.local.js"></script><header><nav aria-label="Разделы AMSResolver"><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42d4ba"/><path d="M5 19h6l4-10 6 18 4-11 2 3h4" fill="none" stroke="#102940" stroke-width="3" stroke-linejoin="round"/></svg>AMSResolver</div><button onclick="home()">Мониторинг</button><button onclick="admin()">Каналы и правила</button><button onclick="sourceEditor()">Источники и сверка</button><button onclick="showAmosSnapshot()">Срез amos_ii</button><span class="demo">SQL-срез и демо</span><span class="role">Администратор</span></nav></header>
+<script src="AMSResolver_snapshot.local.js"></script><style>
+body{--sidebar-width:224px}
+body.sidebar-compact{--sidebar-width:68px}
+.app-sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar-width);background:#11263d;color:white;display:flex;flex-direction:column;gap:14px;padding:14px 10px;overflow:auto;z-index:20;border-right:1px solid #28465c}
+.sidebar-brand{min-height:44px;display:flex;align-items:center;gap:10px;padding-inline:5px;white-space:nowrap;font-size:17px}
+.sidebar-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:#42d4ba;color:#102940;font-size:12px;font-weight:750}
+.app-sidebar nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;height:auto;width:100%;margin:0;padding:0;overflow:visible}
+.app-sidebar nav button,.sidebar-control{display:flex;align-items:center;gap:10px;white-space:nowrap;text-align:left;width:100%;min-height:44px;padding-inline:11px}
+.app-sidebar svg{flex:none}
+.sidebar-control{margin-top:auto;border-color:#385269;background:transparent;color:#dbe8f3}
+.sidebar-control:hover{background:#1a4553}
+.app-sidebar button:focus-visible,.app-bar button:focus-visible{outline:2px solid #4cdac2;outline-offset:2px}
+.sidebar-compact .app-sidebar .sidebar-label{display:none}
+.app-bar{position:sticky;top:0;z-index:10;margin-left:var(--sidebar-width);display:flex;align-items:center;gap:12px;min-height:53px;padding:8px clamp(16px,3vw,34px);background:#fff;color:#16293e;border-bottom:1px solid #dee5ec}
+#currentSection{font-weight:650}#barPollStatus{margin-left:auto;color:#536a80;font-size:12px}
+#mobileSidebarToggle{display:none;padding:7px;line-height:1}
+body>main{width:calc(100% - var(--sidebar-width));max-width:none;margin:0 0 0 var(--sidebar-width);padding-inline:clamp(16px,3vw,34px)}
+.sidebar-backdrop{display:none}
+@media(max-width:800px){
+ .app-sidebar{width:min(252px,88vw);transform:translateX(-100%);visibility:hidden}
+ body.sidebar-mobile-open .app-sidebar{transform:none;visibility:visible}
+ .sidebar-compact .app-sidebar .sidebar-label{display:inline}
+ .app-bar,body>main{margin-left:0;width:100%}
+ #mobileSidebarToggle{display:grid;place-items:center}
+ .sidebar-backdrop:not([hidden]){display:block;position:fixed;inset:0;max-width:none;width:100%;border:0;border-radius:0;background:#0b223c70;z-index:19}
+}
+@media(max-width:520px){#barPollStatus{display:none}}
+/* Grouped navigation and dashboard toolbar, based on the Chronicle layout. */
+.app-sidebar{background:#f8fafc;color:#16293e;border-right-color:#dee5ec}
+.sidebar-brand{padding-bottom:9px;border-bottom:1px solid #e3eaf0}
+.app-sidebar nav{gap:16px}
+.sidebar-group{display:grid;min-width:0;gap:4px}
+.sidebar-group-title{margin:0;padding:4px 11px;color:#52677b;font-size:12px;font-weight:650}
+.app-sidebar nav button{color:#304a61;min-height:40px}
+.app-sidebar nav button:hover,.sidebar-control:hover{background:#e8eff5;color:#16293e}
+.app-sidebar nav button[aria-current=page]{background:#e1f3ef;border-color:#b3dfd5;color:#075b50}
+.sidebar-control{color:#304a61;border-color:#d6dfe7}
+.sidebar-compact .sidebar-group+.sidebar-group{border-top:1px solid #dee5ec;padding-top:10px}
+#barPollStatus:not(:empty){display:flex;align-items:center;gap:7px;border:1px solid #dee5ec;border-radius:20px;padding:4px 9px}
+#barPollStatus:not(:empty)::before{content:"";width:7px;height:7px;border-radius:50%;background:#73869b}
+#barPollStatus[data-state=online]::before{background:#159680}
+#barPollStatus[data-state=offline]::before{background:#b73542}
+.journal .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.journal .metric{min-width:0;border:1px solid #dee5ec;background:#f8fafc}
+.journal .metric span{font-size:12px;color:#52677b}
+.journal .metric b{font-size:20px}
+.journal-toolbar{background:#f8fafc}
+.journal-toolbar input[type=search]{min-width:min(215px,100%)}
+.journal-toolbar label{font-weight:500;white-space:nowrap}
+@media(max-width:800px){.sidebar-compact .sidebar-group+.sidebar-group{border-top:0;padding-top:0}}
+@media(max-width:520px){#barPollStatus:not(:empty){display:none}.journal .metrics{padding-inline:16px}}
+</style><aside id="appSidebar" class="app-sidebar" aria-label="Боковая панель">
+  <div class="sidebar-brand">
+    <span class="sidebar-mark" aria-hidden="true">AMS</span>
+    <strong class="sidebar-label">AMSResolver</strong>
+  </div>
+  <nav aria-label="Разделы AMSResolver">
+    <div class="sidebar-group" role="group" aria-label="Обзор">
+      <p class="sidebar-group-title sidebar-label" aria-hidden="true">Обзор</p>
+    <button type="button" aria-label="Мониторинг" title="Мониторинг" onclick="home()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5m0 14h18M7 15l4-5 4 3 5-7"/></svg><span class="sidebar-label">Мониторинг</span></button>
+    </div>
+    <div class="sidebar-group" role="group" aria-label="Настройка">
+      <p class="sidebar-group-title sidebar-label" aria-hidden="true">Настройка</p>
+    <button type="button" aria-label="Каналы и правила" title="Каналы и правила" onclick="admin()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/></svg><span class="sidebar-label">Каналы и правила</span></button>
+    <button type="button" aria-label="Источники и сверка" title="Источники и сверка" onclick="sourceEditor()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16m5-14v14"/></svg><span class="sidebar-label">Источники и сверка</span></button>
+    </div>
+    <div class="sidebar-group" role="group" aria-label="Диагностика">
+      <p class="sidebar-group-title sidebar-label" aria-hidden="true">Диагностика</p>
+    <button type="button" aria-label="Срез amos_ii" title="Срез amos_ii" onclick="showAmosSnapshot()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM9 11h6m-6 4h6"/></svg><span class="sidebar-label">Срез amos_ii</span></button>
+    </div>
+  </nav>
+  <button class="sidebar-control" id="sidebarToggle" type="button" aria-controls="appSidebar" aria-expanded="true" onclick="toggleSidebar()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14"/></svg><span class="sidebar-label">Свернуть меню</span></button>
+</aside>
+<button id="sidebarBackdrop" class="sidebar-backdrop" type="button" aria-label="Закрыть меню" tabindex="-1" hidden onclick="closeSidebar()"></button>
+<header class="app-bar">
+  <button id="mobileSidebarToggle" type="button" aria-label="Открыть меню" aria-controls="appSidebar" aria-expanded="false" onclick="toggleSidebar()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <span id="currentSection">Мониторинг</span>
+  <span id="barPollStatus"></span>
+</header>
 <main></main><style>
+.demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
 .data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 .data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
@@ -42,15 +122,67 @@ dlg.innerHTML=`<div class="pad row">${title(r)}<button onclick="dlg.close()">З�
 <dialog></dialog>
 <script>
 const $=s=>document.querySelector(s),root=$('main'),dlg=$('dialog'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;'),states=['В норме','Задержка','Ошибка','Нет данных'],tag=(s,t=states[s])=>s===3&&t===states[3]?dataBadge('empty'):'<span class="tag s'+s+'">'+t+'</span>',fmt=n=>n==null?'—':n.toLocaleString('ru'),monitorFilters = {pilotSearch:'',pilotState:'',journalSearch:'',onlyJournalErrors:false,journalState:''}
+const sidebarNarrow=matchMedia('(max-width:800px)')
+const desktopToggle=$('#sidebarToggle')
+const mobileToggle=$('#mobileSidebarToggle')
+let sidebarCompact=false
+let sidebarMobileOpen=false
+try { sidebarCompact=localStorage.amsSidebarCompact==='true' } catch {}
+function renderSidebar() {
+  const narrow=sidebarNarrow.matches
+  document.body.classList.toggle('sidebar-compact',sidebarCompact)
+  document.body.classList.toggle('sidebar-mobile-open',narrow&&sidebarMobileOpen)
+  $('#sidebarBackdrop').hidden=!(narrow&&sidebarMobileOpen)
+  mobileToggle.setAttribute('aria-expanded',String(narrow&&sidebarMobileOpen))
+  const expanded=narrow?sidebarMobileOpen:!sidebarCompact
+  const label=narrow?'Закрыть меню':expanded?'Свернуть меню':'Развернуть меню'
+  desktopToggle.setAttribute('aria-expanded',String(expanded))
+  desktopToggle.setAttribute('aria-label',label)
+  desktopToggle.title=label
+  desktopToggle.querySelector('.sidebar-label').textContent=label
+  root.inert=narrow&&sidebarMobileOpen
+  $('.app-bar').inert=narrow&&sidebarMobileOpen
+}
+function closeSidebar() {
+  if(!sidebarMobileOpen) return
+  sidebarMobileOpen=false
+  renderSidebar()
+  if(sidebarNarrow.matches) mobileToggle.focus()
+}
+function toggleSidebar() {
+  if(sidebarNarrow.matches) {
+    if(sidebarMobileOpen) return closeSidebar()
+    sidebarMobileOpen=true
+    renderSidebar()
+    const active = $('#appSidebar nav [aria-current=page]') || $('#appSidebar nav button')
+    active.focus()
+    return
+  }
+  sidebarCompact=!sidebarCompact
+  try { localStorage.amsSidebarCompact=String(sidebarCompact) } catch {}
+  renderSidebar()
+}
+sidebarNarrow.addEventListener('change',()=>{
+  sidebarMobileOpen=false
+  renderSidebar()
+})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&sidebarMobileOpen) closeSidebar()
+})
+renderSidebar()
 function nav(section) {
   for (const [id,value] of Object.entries(monitorFilters)) {
     const field = document.getElementById(id)
     if (field) monitorFilters[id] = typeof value === 'boolean' ? field.checked : field.value
   }
   document.querySelectorAll('nav button').forEach((button,index) => {
-    if (index === section) button.setAttribute('aria-current','page')
+    if (index === section) {
+      button.setAttribute('aria-current','page')
+      $('#currentSection').textContent=button.getAttribute('aria-label')
+    }
     else button.removeAttribute('aria-current')
   })
+  closeSidebar()
 }
 let rows=[
 {code:'219',name:'Материалы',s:2,n:1284,fail:3,queue:12,time:'14:21:08',since:'14:12',why:'Ошибка обработки 3 строк',desc:'Для трёх списаний отсутствует GUID номенклатуры.',ids:['58341','58342','58360'],doc:'id_wo_toir',key:'itemID',entity:'entityID',source:'219_TMCUSED-TOIR-GDP'},
@@ -71,19 +203,19 @@ function persist(){try{localStorage.amsDemo3=JSON.stringify(saved)}catch{}}
 const all=()=>rows.concat(saved),route=r=>esc(r.from||'AMOS')+' → '+esc(r.to||'1С'),title=r=>'<div class="flex"><span class="code">'+esc(r.code)+'</span><div><b>'+esc(r.name)+'</b><small>'+route(r)+'</small></div></div>'
 function bars(r){return '<div class="strip">'+Array.from({length:30},(_,i)=>'<i title="'+(i===29?'14:20–14:24':new Date(Date.UTC(2026,11,27,12,24+i*4)).toISOString().slice(11,16))+' · '+states[r.s===3?3:i>=27+(r.s===1?1:0)?r.s:0]+'" class="c'+(r.s===3?3:i>=27+(r.s===1?1:0)?r.s:0)+'"></i>').join('')+'</div>'}
 function home(){nav(0);root.innerHTML=`
-<div class=row><div><h1>Мониторинг обменов</h1><p>Селигдар &nbsp; / &nbsp; ПРОД &nbsp; / &nbsp; Datagram 01 &nbsp; · &nbsp; 27 декабря 2026, 14:24 МСК</p></div><div class=actions><button onclick="admin()">Настроить каналы</button><button class=primary onclick="edit()">＋ Добавить канал</button></div></div>
+<div class=row><div><h1>Мониторинг обменов</h1></div><div class=actions><button onclick="admin()">Настроить каналы</button><button class=primary onclick="edit()">＋ Добавить канал</button></div></div>
 ${journalPanel()}
 
-<section class="box cover"><div class="row pad"><div><h2>Полнота отправки из АС ТОиР · демо</h2><p>Сегодня, 00:00–14:24 МСК · Исходные примеры и результаты сохранённых профилей</p></div><span class=muted id=coverageNotice role=status>Отправлено / ожидалось</span></div>
+<section class="box cover"><div class="row pad"><div><h2>Полнота отправки из АС ТОиР · демо</h2><p>Сегодня, 00:00–14:24 МСК</p></div><span class=muted id=coverageNotice role=status>Отправлено / ожидалось</span></div>
 <div class=scroll><table><thead><tr><th>Канал</th><th class=right>Ожидалось</th><th class=right>Встали в очередь</th><th class=right>Отправлено</th><th>Полнота отправки</th><th>Расхождения</th><th></th></tr></thead><tbody id=coverage></tbody></table></div>
-<div class="line legend">Для сохранённых профилей показаны несовпадения ключей в тестовых строках. В исходных примерах расхождения учитывают ошибки и просрочки.</div></section>
+</section>
 <section class=box><div class="row pad"><h2>Работа пилотных каналов · демо</h2><span class=muted id=count role=status></span></div>
 <div class="line actions" role=group aria-label="Фильтры пилотных каналов">
   <input id=pilotSearch type=search placeholder="Код или название" aria-label="Поиск по пилотным каналам" oninput="renderPilotChannels()" aria-controls=operations>
   <select id=pilotState aria-label="Состояние пилотного канала" onchange="renderPilotChannels()" aria-controls=operations><option value="">Все состояния</option>${states.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')}</select>
   <button type=button onclick="resetPilotTable()">Сбросить</button>
 </div><div class=scroll><table><thead><tr><th>Канал</th><th>Состояние</th><th>Последние 2 часа</th><th>Подготовка</th><th class=right>Строк за день</th><th class=right id=pilotSortQueue><button type=button class=link onclick="sortPilotTable('queue')">В очереди <span aria-hidden=true>↕</span></button></th><th class=right id=pilotSortFail><button type=button class=link onclick="sortPilotTable('fail')">Ошибок <span aria-hidden=true>↕</span></button></th><th></th></tr></thead><tbody id=operations></tbody></table></div>
-<div class="line row legend"><span>Время подготовки не подтверждает отправку. Прочерк означает отсутствие данных.</span><div class=actions>${['Норма','Задержка','Ошибка','Нет данных'].map((s,i)=>'<span><i class=dot style="color:'+['#48b69f','#e8a534','#e95a63','#c4cfda'][i]+'"></i>'+s+'</span>').join(' &nbsp; ')}</div></div></section>
+<div class="line row legend"><div class=actions>${['Норма','Задержка','Ошибка','Нет данных'].map((s,i)=>'<span><i class=dot style="color:'+['#48b69f','#e8a534','#e95a63','#c4cfda'][i]+'"></i>'+s+'</span>').join(' &nbsp; ')}</div></div></section>
 <div class=split><section class=box><div class="pad flex"><h2>Открытые инциденты</h2><b class=code>2</b></div>${rows.slice(0,2).map((r,i)=>`<div class="row item" onclick="detail(${i})"><div class=flex><span class="icon s${r.s}">!</span><div><h3>${i?'Нет связанных нарядов в 217':'Не заполнен GUID номенклатуры'}</h3><small>${r.code} · ${r.name} &nbsp; / &nbsp; ${r.ids.length} ${i?'строк в ожидании':'строки'}</small></div></div><button class=link>с ${r.since} &nbsp; ›</button></div>`).join('')}</section>
 <section class=box><div class=pad><h2>Инфраструктура</h2></div>${['AMSResolver','SQL Server · amos_ii','Datagram 01'].map((s,i)=>'<div class="line row" style="padding-block:11px"><b>'+s+'</b>'+tag(0,['Опрос 14:24:00','Доступен','Запущен'][i])+'</div>').join('')}</section></div>`;
   for (const [id,value] of Object.entries(monitorFilters)) {
@@ -140,16 +272,16 @@ function detail(i){let r=all()[i];dlg.innerHTML=`<div class="pad row"><div><h2>�
 </script>
 <script>
 const stages=['Основные данные','Источник и поля','Правила контроля','Проверка'],defaults={name:'',code:'',from:'AMOS',to:'1С',source:'Документы · пример',doc:'document_id',key:'line_id',entity:'event_id',period:30,age:10,delay:true,error:true,idle:false,limit:30,dep:'',notify:'Только в интерфейсе',level:'Предупреждение',s:3}
-function admin(){nav(1);root.innerHTML=`<div class=row><div><h1>Каналы и правила</h1><p>Селигдар · ПРОД · Datagram 01</p></div><button class=primary onclick="edit()">＋ Добавить канал</button></div><section class=box><div class=pad><h2>Профили маршрутов</h2><p>Базовые профили доступны для копирования. Изменения демо-профилей сохраняются в этом браузере.</p></div>${all().map((r,i)=>`<div class="line row">${title(r)}<span class=muted>${esc(r.source)}</span><div class=actions><button class=link onclick="sourceEditor(${i})">Настроить сверку</button><button class=link onclick="edit(${i},true)">Копировать</button><button onclick="edit(${i},false,2)">${i<3?'Правила шаблона':'Изменить'}</button></div></div>`).join('')}</section>`}
+function admin(){nav(1);root.innerHTML=`<div class=row><div><h1>Каналы и правила</h1></div><button class=primary onclick="edit()">＋ Добавить канал</button></div><section class=box><div class=pad><h2>Профили маршрутов</h2><p>Базовые профили доступны для копирования. Изменения демо-профилей сохраняются в этом браузере.</p></div>${all().map((r,i)=>`<div class="line row">${title(r)}<span class=muted>${esc(r.source)}</span><div class=actions><button class=link onclick="sourceEditor(${i})">Настроить сверку</button><button class=link onclick="edit(${i},true)">Копировать</button><button onclick="edit(${i},false,2)">${i<3?'Правила шаблона':'Изменить'}</button></div></div>`).join('')}</section>`}
 function edit(i=-1,copy=false,start=0){nav(1);idx=i>=3&&!copy?i:-1;let r=all()[i];draft={...defaults};if(r)for(let k in defaults)if(k in r)draft[k]=r[k];if(idx<0&&r){draft.code='';draft.name=r.name+' · копия'}step=start;wizard();window.scrollTo(0,0)}
 function field(k,t,opts,type='text'){let v=draft[k];return `<label>${t}${opts?`<select name="${k}">${opts.map(x=>'<option '+(x===v?'selected':'')+' value="'+esc(x)+'">'+(esc(x)||'Нет зависимости')+'</option>').join('')}</select>`:`<input required maxlength=60 type=${type} ${type==='number'?'min=1 max=86400':''} name="${k}" value="${esc(v)}">`}</label>`}
 function rule(k,t,h,n,u){return `<div class="row rule"><div><label><input type=checkbox name="${k}" ${draft[k]?'checked':''}> ${t}</label><small>${h}</small></div>${n?`<div class=flex><input aria-label="${t}" type=number name="${n}" min=1 max=1440 required value="${esc(draft[n])}" ${draft[k]?'':'disabled'}>${u}</div>`:tag(3,'Сразу')}</div>`}
 function wizard(){let d=draft,sources=[...new Set([defaults.source,...rows.map(r=>r.source)])],fields=d.source===defaults.source?['document_id','line_id','event_id','batch_id']:['id_wo_toir','itemID','entityID','DeliveryID',...(d.source.startsWith('220')?['id_document']:[])];let body=[
 `<div class=grid>${field('name','Название канала')}${field('code','Уникальный код')}${field('from','Отправитель')}${field('to','Получатель')}${field('period','Интервал опроса, сек.',null,'number')}${field('notify','Оповещения',['Только в интерфейсе','Группа сопровождения · демо'])}<div class="note wide">Для примера можно добавить «Заявки» с кодом REQ. В деморежиме сообщения не отправляются.</div></div>`,
-`<div class=grid><div class=wide>${field('source','Запрос из каталога · только чтение',sources)}<p>Для нового обмена выберите «Документы · пример». В рабочей системе каталог содержит согласованные запросы администратора.</p></div>${field('doc','Документ',fields)}${field('entity','Событие',fields)}${field('key','Строка события',fields)}<div class="note wide">Ключ для сверки состоит из полей события и . Источник примеров также передаёт возраст ожидания и признак ошибки.</div></div>`,
+`<div class=grid><div class=wide>${field('source','Запрос из каталога · только чтение',sources)}<p>Для нового обмена выберите «Документы · пример». В рабочей системе каталог содержит согласованные запросы администратора.</p></div>${field('doc','Документ',fields)}${field('entity','Событие',fields)}${field('key','Строка события',fields)}</div>`,
 `${rule('error','Ошибка обработки','Открыть инцидент при окончательной ошибке')}${rule('delay','Задержка в очереди','Возраст необработанной строки превышает порог','age','мин')}${rule('idle','Пропущен запуск','Только для регулярного расписания · интервал','limit','мин')}<div class="grid rule">${field('level','Уровень при превышении порога',['Предупреждение','Критично'])}${field('dep','Требовать запись в канале',['',...all().filter((r,i)=>i!==idx).map(r=>r.code)])}</div><div class=note>Связь проверяется по полю связи из запроса (для 220 → 217 это id_wo_toir). Если запись отсутствует, показать причину ожидания. При отказе источника — «Не проверено».</div>`,
 `<div class=note>Пробный расчёт по условным событиям. SQL-запросы не выполняются, инциденты и уведомления не создаются.</div><div class=rule><b>${esc(d.code)} · ${esc(d.name)}</b><p>${route(d)} · Опрос каждые ${esc(d.period)} сек. · ${esc(d.notify)}</p><p>${esc(d.source)} · ${esc(d.doc)} / ${esc(d.entity)} + ${esc(d.key)}</p></div>${preview()}<p>После сохранения канал появится на экране мониторинга со статусом «Нет данных».</p>`][step]
-root.innerHTML=`<button class=link onclick="admin()">← Каналы и правила</button><div class=row style="margin-top:12px"><h1>${idx<0?'Новый канал':'Изменение канала'}</h1><span class=muted>Селигдар &nbsp; / &nbsp; ПРОД &nbsp; / &nbsp; Datagram 01</span></div><div class=wizard><aside class="box steps" style="padding:10px">${stages.map((s,i)=>`<button class="step ${step===i?'on':''}" onclick="go(${i})" ${i>step+1?'disabled':''}><span>${i+1}</span>${s}</button>`).join('')}</aside><section class=box><form><div class=pad><h2>${stages[step]}</h2><p>${['Укажите направление обмена и периодичность проверки.','Сопоставьте поля источника с данными мониторинга.','Выберите, когда открывать инцидент и что считать задержкой.','Так сработают выбранные правила на тестовых примерах.'][step]}</p><div style="margin-top:20px">${body}</div><p id=msg role=alert></p></div><div class="row pad foot"><button type=button onclick="${step?'go('+(step-1)+')':'admin()'}">${step?'Назад':'Отмена'}</button><button class=primary>${['Далее →','Далее →','Проверить правила →','Сохранить в демо'][step]}</button></div></form></section></div>`
+root.innerHTML=`<button class=link onclick="admin()">← Каналы и правила</button><div class=row style="margin-top:12px"><h1>${idx<0?'Новый канал':'Изменение канала'}</h1></div><div class=wizard><aside class="box steps" style="padding:10px">${stages.map((s,i)=>`<button class="step ${step===i?'on':''}" onclick="go(${i})" ${i>step+1?'disabled':''}><span>${i+1}</span>${s}</button>`).join('')}</aside><section class=box><form><div class=pad><h2>${stages[step]}</h2><p>${['Укажите направление обмена и периодичность проверки.','Сопоставьте поля источника с данными мониторинга.','Выберите, когда открывать инцидент и что считать задержкой.','Так сработают выбранные правила на тестовых примерах.'][step]}</p><div style="margin-top:20px">${body}</div><p id=msg role=alert></p></div><div class="row pad foot"><button type=button onclick="${step?'go('+(step-1)+')':'admin()'}">${step?'Назад':'Отмена'}</button><button class=primary>${['Далее →','Далее →','Проверить правила →','Сохранить в демо'][step]}</button></div></form></section></div>`
 $('form').onsubmit=e=>{e.preventDefault();go(step+1)}
 $('form').oninput=e=>{let el=e.target;d[el.name]=el.type==='checkbox'?el.checked:el.value.trim();if(el.name==='source'){let r=rows.find(x=>x.source===d.source)||defaults;for(let k of ['key','doc','entity'])d[k]=r[k];wizard()}if(el.type==='checkbox')wizard()}}
 function preview(){let d=draft,a=[['Окончательная ошибка ',d.error?tag(2,'Инцидент'):tag(3,'Отключено')],... [4,15].map(m=>['В очереди '+m+' мин',!d.delay?tag(3,'Отключено'):m>d.age?tag(d.level==='Критично'?2:1,d.level):tag(0)])];if(d.idle)a.push(['Нет запуска 45 мин',45>d.limit?tag(d.level==='Критично'?2:1,d.level):tag(0)]);if(d.dep)a.push(['Нет документа в '+esc(d.dep),tag(3,'Ожидание связи')]);return a.map(([s,t])=>'<div class="row rule">'+s+t+'</div>').join('')}
@@ -161,6 +293,7 @@ if(n===4){if(idx<0)saved.push(d);else saved[idx-3]=d;persist();home()}else{step=
 
 
 <style>
+.demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
 .data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 .data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
@@ -169,6 +302,7 @@ if(n===4){if(idx<0)saved.push(d);else saved[idx-3]=d;persist();home()}else{step=
 .sources textarea{width:100%;margin-top:7px;min-height:180px;padding:12px;border:1px solid #d6dfe7;border-radius:8px;color:#213d56;background:#f7fafc;font:13px/1.6 Consolas,monospace;resize:vertical;tab-size:4}.sources textarea:focus{outline:2px solid #1fa596}.sources .step{margin-bottom:5px}.sources .step small{margin-top:3px;font-size:12px}.sources .foot{background:#f8fafc}.sources th,.sources td{padding-block:11px}.sources .guide{margin:18px 0}.sources .example{margin:16px 0}.sources .bar{margin-bottom:16px}.sources #sourceMessage{min-height:20px}.sources .checks{margin-top:20px}.sources .checklist{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sources .checklist div{padding:10px;border:1px solid #e6ecf1;border-radius:8px}.sources .checklist strong{display:block;font-size:21px;margin-top:3px}.sources .stats{gap:10px}.sources .short{min-height:105px}dialog.sources{width:min(980px,94vw);max-height:90vh}@media(max-width:650px){.sources .checklist{grid-template-columns:1fr 1fr}}
 </style>
 <style>
+.demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
 .data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 .data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
@@ -180,11 +314,11 @@ if(n===4){if(idx<0)saved.push(d);else saved[idx-3]=d;persist();home()}else{step=
 let journalRows=globalThis.amsResolverLocalSnapshot?.journalRows??[]
 function journalPanel() {
   const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
-  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p>amos_ii · Пакеты за всю доступную историю</p><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p></div>
-    <div class=actions><input type=search aria-label="Поиск по журналу" id=journalSearch placeholder="Код или имя канала" oninput="renderJournalRows()"><label><input type=checkbox id=onlyJournalErrors onchange="renderJournalRows()"> Только с ошибками</label><select aria-label="Состояние каталога" id=journalState onchange="renderJournalRows()"><option value="">Все каналы</option><option value="disabled">Отключённые</option><option value="empty">Без пакетов</option></select></div></div>
-    <div class=metrics id=journalMetrics>${[['Каналы',journalRows.length],['Отключены в настройках',journalRows.filter(row=>row[8]).length],['Без пакетов',journalRows.filter(row=>!row[1]).length],['Пакеты',sums[0]],['Пакеты с ошибкой',sums[1]],['Ошибки получения пакета',sums[2]]].map(([label,n])=>`<div class=metric><span>${label}</span><b>${fmt(n)}</b></div>`).join('')}</div>
+  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p></div></div>
+    <div class=metrics id=journalMetrics>${[['Каналы',journalRows.length],['Отключены в настройках',journalRows.filter(row=>row[8]).length],['Без пакетов',journalRows.filter(row=>!row[1]).length],['Пакеты',sums[0]],['Пакеты с ошибкой',sums[1]],['Ошибки получения пакета',sums[2]]].map(([label,n])=>`<div class=metric><span>${label}</span><b>${fmt(journalRows.length||journalLive.snapshot?n:null)}</b></div>`).join('')}</div>
+    <div class="line actions journal-toolbar" role="group" aria-label="Фильтры каталога"><input type=search aria-label="Поиск по журналу" id=journalSearch placeholder="Код или имя канала" oninput="renderJournalRows()"><label><input type=checkbox id=onlyJournalErrors onchange="renderJournalRows()"> Только с ошибками</label><select aria-label="Состояние каталога" id=journalState onchange="renderJournalRows()"><option value="">Все каналы</option><option value="disabled">Отключённые</option><option value="empty">Без пакетов</option></select></div>
     <div class=scroll tabindex=0 aria-label="Журнал каналов"><table><thead><tr><th>Канал</th><th>Направление и настройка</th><th class=right>Пакеты</th><th class=right>Launched</th><th class=right>Completed</th><th class=right>Пакеты с ошибкой</th><th class=right>Ошибки получения пакета</th><th>Последний пакет</th><th>Журнал пакетов</th></tr></thead><tbody id=journalBody></tbody></table></div>
-    <div class="line legend">Launched и Completed — технические отметки. Ошибки получения пакета взяты из отдельного журнала DeliveryWeAreGo. Направление взято из ChannelFilter или определено по обработчику в исходниках Селигдара. Состояние показывает настройку каталога.</div></section>`
+    </section>`
 }
 let journalLive={snapshot:null,error:null,pollSeconds:null}
 function journalStatusText() {
@@ -194,19 +328,42 @@ function journalStatusText() {
     const extra=journalLive.snapshot.unmappedErrors?' · Ошибок без привязки: '+journalLive.snapshot.unmappedErrors:''
     return 'Последний успешный опрос: '+time+extra+(journalLive.error?' · Данные устарели. '+journalLive.error:' · Опрос каждые '+journalLive.pollSeconds+' сек.')
   }
-  return (journalLive.error||'Выполняется первый опрос SQL…')+' · На экране сохранённый срез'
+  return (journalLive.error||'Выполняется первый опрос SQL…')+(journalRows.length?' · На экране сохранённый срез':'')
 }
 function updateJournalMetrics() {
   const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
   const metrics=[journalRows.length,journalRows.filter(row=>row[8]).length,journalRows.filter(row=>!row[1]).length,...sums]
   document.querySelectorAll('#journalMetrics b').forEach((value,i)=>value.textContent=fmt(metrics[i]))
 }
+async function readJournalApi() {
+  const request={cache:'no-store',signal:AbortSignal.timeout(5000)}
+  let response=await fetch('/api/channels',request)
+  // The same HTML can still be opened with the older local prototype.
+  if(response.status===404) {
+    response=await fetch('/api/journal',request)
+    if(!response.ok) throw new Error('HTTP')
+    return response.json()
+  }
+  if(!response.ok && response.status!==503) throw new Error('HTTP')
+  const result=await response.json()
+  if(!result.snapshot) return result
+  const snapshot=result.snapshot
+  return {...result,snapshot:{
+    capturedAt:snapshot.capturedAt,unmappedErrors:snapshot.unmappedIntakeErrors,
+    rows:snapshot.channels.map(channel=>[
+      channel.channelId,channel.packages,channel.launched,channel.completed,channel.packageErrors,
+      channel.intakeErrors,channel.lastPackageAt?.replace('T',' '),
+      {incoming:'Входящий',outgoing:'Исходящий'}[channel.direction]||'Не определено',
+      channel.isDisabled===true,
+      {catalog:'Настройка ChannelFilter',profile:'Конфигурация сервиса'}[channel.directionSource]||'Источник направления не найден',
+      channel.inCatalog,channel.hasFilter,channel.configurationConflict
+    ])
+  }}
+}
 async function refreshLiveJournal() {
   const previous=journalLive.snapshot?.capturedAt
   try {
-    const response=await fetch('/api/journal',{cache:'no-store',signal:AbortSignal.timeout(5000)})
-    if(!response.ok) throw new Error('HTTP')
-    const latest=await response.json()
+    const latest=await readJournalApi()
     journalLive={...latest,snapshot:latest.snapshot||journalLive.snapshot,error:latest.error||(!latest.snapshot&&journalLive.snapshot?"Ожидается новый опрос SQL.":null)}
     if(latest.snapshot && latest.snapshot.capturedAt!==previous) {
       journalRows=latest.snapshot.rows
@@ -219,6 +376,12 @@ async function refreshLiveJournal() {
     journalLive.error='Локальный сервис недоступен.'
   }
   if($('#journalLiveStatus')) $('#journalLiveStatus').textContent=journalStatusText()
+  const status=$('#barPollStatus')
+  const lastPoll=journalLive.snapshot?new Date(journalLive.snapshot.capturedAt).toLocaleTimeString('ru'):null
+  status.dataset.state=journalLive.error?'offline':lastPoll?'online':'pending'
+  status.textContent=journalLive.error
+    ? 'SQL недоступен'+(lastPoll?' · Последний опрос '+lastPoll:'')
+    : lastPoll?'SQL доступен · Опрос '+lastPoll:'Ожидается первый опрос'
   setTimeout(refreshLiveJournal,5000)
 }
 if(location.protocol==='http:' || location.protocol==='https:') refreshLiveJournal()
@@ -233,8 +396,8 @@ function renderJournalRows() {
   $('#journalBody').innerHTML=filtered.map(([channel,packages,launched,completed,errors,early,last,direction,disabled,directionSource,inCatalog,hasFilter,conflicting])=>{
     const routeIndex=rows.findIndex(route=>route.source===channel)
     const details=routeIndex<0?'—':`<button class=link onclick="openPilot(${routeIndex})" aria-label="Журнал пакетов ${esc(channel)}">Журнал пакетов ›</button>`
-    return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Включён":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}</td></tr>`
-  }).join('')||'<tr><td colspan=9>Каналы не найдены</td></tr>'
+    return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Без признака отключения":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}</td></tr>`
+  }).join('')||'<tr><td colspan=9>'+(journalLive.snapshot||journalRows.length?'Каналы не найдены':'Данные каталога пока недоступны')+'</td></tr>'
 }
 </script>
 <script>
@@ -279,7 +442,7 @@ function renderSources() {
   const stage=sourceProfile.stages[sourceStage], active=exchangeStages[sourceStage]
   root.innerHTML=`
   <div class="sources">
-    <div class=row><div><h1>Источники и правила сверки</h1><p>SQL-запросы для этапов обмена и общие ключи документов.</p></div>
+    <div class=row><div><h1>Источники и правила сверки</h1></div>
       <label>Канал <select id=sourceRoute>${all().map((r,i)=>`<option value="${i}" ${i===sourceRoute?'selected':''}>${esc(r.code)} · ${esc(r.name)}</option>`).join('')}</select></label>
     </div>
     <div class=wizard><aside class="box steps" style="padding:10px" aria-label="Этапы сверки">
@@ -406,6 +569,7 @@ function profileCoverageRow(route,index,{counts,issues,unknown}) {
 }
 home()
 </script><style>
+.demo-row-range{margin-top:12px}.demo-row-range input{width:7rem}
 .data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
 .data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 .data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
@@ -424,13 +588,13 @@ function showAmosSnapshot(period=0) {
     ['219','Материалы','SparePartLog.TransDate','Строки списаний по условиям отбора из представления','24.11.2026'],
     ['220','Трудозатраты','MaintenanceLog.DateDone','Строки трудозатрат до проверки зависимости от 217','24.11.2026']
   ]
-  root.innerHTML=`<div class=row><div><h1>Проверка источников amos_ii</h1><p>SQL-срез от 27.12.2026 · mcp_readonly · агрегаты без идентификаторов документов</p></div>
+  root.innerHTML=`<div class=row><div><h1>Проверка источников amos_ii</h1></div>
   <label>Период данных<select aria-label="Период данных" onchange="showAmosSnapshot(Number(this.value))">${amosCandidateSnapshots.map((s,i)=>`<option value="${i}" ${i===period?'selected':''}>${s.period}</option>`).join('')}</select></label></div>
-  <section class="box cover"><div class=pad><h2>Кандидаты из бизнес-таблиц</h2><p>Диагностические выборки из схемы amos. Ожидаемые документы для полной сверки требуют отдельного правила обязательности.</p></div>
+  <section class="box cover"><div class=pad><h2>Кандидаты из бизнес-таблиц</h2></div>
   <div class=scroll><table><thead><tr><th>Канал</th><th>Основание отбора</th><th class=right>Кандидаты</th><th class=right>Уникальные наряды</th><th>Макс. дата источника</th></tr></thead><tbody>
   ${sources.map(([channel,name,field,rule,date],i)=>`<tr><td><span class=code>${channel}</span> <b>${name}</b></td><td>${rule}<small>${field}</small></td><td class=right>${fmt(snapshot.rows[i][0])}</td><td class=right>${fmt(snapshot.rows[i][1])}</td><td>${date}</td></tr>`).join('')}
   </tbody></table></div></section>
-  <section class="box cover"><div class=pad><h2>Доступность сверки обмена</h2><p>Одинаковые ограничения подтверждены для 217, 219 и 220.</p></div><div class=scroll><table><thead><tr><th>Показатель</th><th>Состояние</th><th>Что требуется</th></tr></thead><tbody>
+  <section class="box cover"><div class=pad><h2>Доступность сверки обмена</h2></div><div class=scroll><table><thead><tr><th>Показатель</th><th>Состояние</th><th>Что требуется</th></tr></thead><tbody>
   <tr><td>Ожидалось</td><td>${dataBadge('unchecked')}</td><td>Проверка не выполнена. Нужен независимый перечень обязательств с ключами и временем события.</td></tr>
   <tr><td>В очереди</td><td>${dataBadge('unavailable')}</td><td>Нет права SELECT для строк канала и web.Delivery по DeliveryID.</td></tr>
   <tr><td>Отправлено</td><td>${dataBadge('unchecked')}</td><td>Результат попытки на шлюзе и ключ сопоставления</td></tr>
@@ -473,7 +637,7 @@ function demoPackageList(route) {
   if (!packets) return ''
   return `<section class=line aria-labelledby=demoPackageHeading>
     <h3 id=demoPackageHeading>Демопакеты канала ${esc(route.code)}</h3>
-    <p>Учебные записи. Они не входят в показатели сохранённого среза и не зависят от выбранного периода.</p>
+
     <div class=actions>
       <input id=demoPackageSearch type=search placeholder="Например, ДЕМО-219-01" aria-label="Поиск по ID пакета" aria-controls=demoPackageResults oninput="filterDemoPackages(this)">
       <label><input id=demoPackageErrors type=checkbox aria-controls=demoPackageResults onchange="filterDemoPackages(this)"> Только с ошибками</label>
@@ -486,12 +650,19 @@ function demoPackageList(route) {
         <option value="time-asc">Сначала старые</option>
         <option value="errors-desc">Больше ошибок</option>
         <option value="errors-asc">Меньше ошибок</option>
+        <option value="rows-desc">Больше строк</option>
+        <option value="rows-asc">Меньше строк</option>
       </select>
       <button type=button onclick="resetDemoPackageFilters(this)">Сбросить</button>
       <span class=muted id=demoPackageCount role=status>Показано ${packets.length} из ${packets.length}</span>
     </div>
+    <div class="actions demo-row-range" role=group aria-label="Диапазон числа строк">
+      <label>Строк от<input id=demoRowsMin type=number min=0 step=1 placeholder="От" aria-controls=demoPackageResults oninput="filterDemoPackages(this)"></label>
+      <label>Строк до<input id=demoRowsMax type=number min=0 step=1 placeholder="До" aria-controls=demoPackageResults oninput="filterDemoPackages(this)"></label>
+    </div>
+    <p id=demoRangeError role=status hidden></p>
     <div id=demoPackageResults>
-    ${packets.map(packet=>`<details data-package-id="${esc(packet.id)}" data-has-errors="${packet.errors.length > 0}" data-package-status="${esc(packet.state)}" data-package-time="${demoPackageTimeKey(packet.time)}" data-error-count="${packet.errors.length}">
+    ${packets.map(packet=>`<details data-package-id="${esc(packet.id)}" data-has-errors="${packet.errors.length > 0}" data-package-status="${esc(packet.state)}" data-package-time="${demoPackageTimeKey(packet.time)}" data-error-count="${packet.errors.length}" data-row-count="${packet.rows}">
       <summary>${esc(packet.id)} · ${esc(packet.time)} · ${tag(packet.tone,packet.state)} <span class="${packet.errors.length?'err':'muted'}">Ошибок: ${fmt(packet.errors.length)}</span> <span class=muted>· Строк: ${fmt(packet.rows)}</span></summary>
       <p>Строк в пакете: <b>${fmt(packet.rows)}</b></p>
       ${packet.errors.length?`<div class=scroll><table aria-label="Ошибки пакета ${esc(packet.id)}">
@@ -515,8 +686,9 @@ function sortDemoPackages(control) {
   packets.sort((a,b) => {
     const newestFirst = b.dataset.packageTime.localeCompare(a.dataset.packageTime)
     if (field === 'time') return direction === 'asc' ? -newestFirst : newestFirst
-    const moreErrorsFirst = Number(b.dataset.errorCount) - Number(a.dataset.errorCount)
-    return (direction === 'asc' ? -moreErrorsFirst : moreErrorsFirst) || newestFirst
+    const countKey = field === 'rows' ? 'rowCount' : 'errorCount'
+    const moreFirst = Number(b.dataset[countKey]) - Number(a.dataset[countKey])
+    return (direction === 'asc' ? -moreFirst : moreFirst) || newestFirst
   })
   const empty = section.querySelector('#demoPackageEmpty')
   for (const packet of packets) results.insertBefore(packet,empty)
@@ -526,6 +698,8 @@ function resetDemoPackageFilters(control) {
   section.querySelector('#demoPackageSearch').value = ''
   section.querySelector('#demoPackageErrors').checked = false
   section.querySelector('#demoPackageStatus').value = ''
+  section.querySelector('#demoRowsMin').value = ''
+  section.querySelector('#demoRowsMax').value = ''
   section.querySelector('#demoPackageSort').value = 'time-desc'
   sortDemoPackages(control)
   filterDemoPackages(control)
@@ -536,16 +710,27 @@ function filterDemoPackages(control) {
   const onlyErrors = section.querySelector('#demoPackageErrors').checked
   const status = section.querySelector('#demoPackageStatus').value
   const packages = section.querySelectorAll('[data-package-id]')
+  const minField = section.querySelector('#demoRowsMin')
+  const maxField = section.querySelector('#demoRowsMax')
+  const min = minField.value === '' ? 0 : minField.valueAsNumber
+  const max = maxField.value === '' ? Infinity : maxField.valueAsNumber
+  const rangeError = section.querySelector('#demoRangeError')
+  const rangeMessage = !minField.validity.valid || !maxField.validity.valid
+    ? 'Укажите целое число строк от нуля.'
+    : min > max ? 'Число строк «от» должно быть не больше «до».' : ''
+  rangeError.textContent = rangeMessage
+  rangeError.hidden = !rangeMessage
   let shown = 0
   for (const packet of packages) {
     const matches = packet.dataset.packageId.toLowerCase().includes(query) &&
       (!onlyErrors || packet.dataset.hasErrors === 'true') &&
-      (!status || packet.dataset.packageStatus === status)
+      (!status || packet.dataset.packageStatus === status) &&
+      !rangeMessage && Number(packet.dataset.rowCount) >= min && Number(packet.dataset.rowCount) <= max
     packet.hidden = !matches
     if (matches) shown++
   }
   section.querySelector('#demoPackageCount').textContent = `Показано ${shown} из ${packages.length}`
-  section.querySelector('#demoPackageEmpty').hidden = shown !== 0
+  section.querySelector('#demoPackageEmpty').hidden = shown !== 0 || Boolean(rangeMessage)
 }
 function packageSnapshot(route) {
   const entry = journalRows.find(row => row[0] === route.source)
@@ -598,7 +783,7 @@ async function loadPilot(code) {
   } catch(error) {
     if (controller.signal.aborted) return
     const route = rows.find(row=>row.code===code)
-    body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показаны сводные показатели из журнала без фильтра по периоду.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
+    body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показана сводка за всё время.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
   }
 }
 function pilotTable(label,columns,records) {
@@ -622,7 +807,7 @@ function renderPilot(body, detail) {
     <div class=checklist>${cards.map(([name,value])=>`<div>${name}<strong>${value===null?dataBadge('unchecked'):fmt(value)}</strong></div>`).join('')}</div>
     <p>Ожидалось — нужен согласованный перечень обязательств. Отправлено — нужен результат исходящей попытки. Полнота отправки пока не рассчитывается.</p></div>
     <div class=line><h3>Технические отметки и расхождения</h3><div class=checklist style="margin-top:10px">${diagnostics.map(([name,value])=>`<div>${name}<strong>${fmt(value)}</strong></div>`).join('')}</div>
-    <p>Показатели могут пересекаться. Ошибки получения пакета учитываются отдельно по времени записи в журнале.</p></div>
+    </div>
     ${pilotTable('Пакеты · расхождения в начале',['DeliveryID','Создан','Строк','Launched','Completed','Диагностика'],packages)}
     ${pilotTable('Зарегистрированные строки',['DeliveryID','entityID','itemID','Наряд','Пакет создан','Ошибка строки'],detail.rows.map(r=>[r.delivery,r.entity,r.item,r.workOrder,r.created,r.hasError?'Есть':'—']))}
     ${pilotTable('Ошибки получения пакета',['WeAreGoID','Время'],detail.early.map(r=>[r.observation,r.created]))}

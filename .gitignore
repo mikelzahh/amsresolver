@@ -20,3 +20,7 @@ __pycache__/
 *.pem
 *.pfx
 *.key
+
+# .NET build outputs
+**/bin/
+**/obj/

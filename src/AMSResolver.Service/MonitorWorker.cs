@@ -1,0 +1,67 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Options;
+
+namespace AMSResolver.Service;
+
+public sealed class MonitoringOptions
+{
+    public int PollSeconds { get; set; } = 120;
+    public int QueryTimeoutSeconds { get; set; } = 20;
+    public Dictionary<string, string> Directions { get; set; } = new();
+}
+
+public sealed record ChannelMetrics(string ChannelId, bool InCatalog, bool? IsDisabled,
+    bool ConfigurationConflict, string? Direction, string? DirectionSource, bool HasFilter, long Packages, long Launched, long Completed,
+    long PackageErrors, long IntakeErrors, DateTime? LastPackageAt);
+
+public sealed record ChannelSnapshot(DateTimeOffset CapturedAt, long DurationMs,
+    IReadOnlyList<ChannelMetrics> Channels, long UnmappedIntakeErrors);
+
+public sealed record PollState(ChannelSnapshot? Snapshot, DateTimeOffset? LastAttempt,
+    int ConsecutiveFailures, string? Error);
+
+public sealed class MonitorState
+{
+    private PollState current = new(null, null, 0, null);
+
+    public PollState Read() => Volatile.Read(ref current);
+    public void Succeeded(ChannelSnapshot snapshot) =>
+        Volatile.Write(ref current, new(snapshot, snapshot.CapturedAt, 0, null));
+    public void Failed(DateTimeOffset now, string error)
+    {
+        var before = Read();
+        Volatile.Write(ref current, new(before.Snapshot, now, before.ConsecutiveFailures + 1, error));
+    }
+}
+
+public sealed class MonitorWorker(
+    SqlMonitorSource source, MonitorState state, IOptions<MonitoringOptions> options,
+    ILogger<MonitorWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var snapshot = await source.ReadAsync(options.Value, stoppingToken);
+                state.Succeeded(snapshot);
+                logger.LogInformation("SQL poll loaded {Channels} channels in {Duration} ms",
+                    snapshot.Channels.Count, snapshot.DurationMs);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception exception)
+            {
+                var message = exception is SqlException sql
+                    ? $"Ошибка SQL Server ({sql.Number})."
+                    : "Ошибка чтения данных мониторинга.";
+                state.Failed(DateTimeOffset.UtcNow, message);
+                logger.LogWarning("Monitoring poll failed ({ErrorType}). {Message}",
+                    exception.GetType().Name, message);
+            }
+
+            try { await Task.Delay(TimeSpan.FromSeconds(options.Value.PollSeconds), stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+        }
+    }
+}
