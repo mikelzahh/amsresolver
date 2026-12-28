@@ -1,0 +1,22 @@
+# Runtime, imported source and local diagnostics
+/Datagram/
+/Datagram*.7z
+*.local.*
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.png
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+/config.toml
+/.codex/
+/.agents/
+/.aws/
+*.pem
+*.pfx
+*.key

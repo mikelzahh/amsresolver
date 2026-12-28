@@ -1,0 +1,568 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMSResolver · Стенд</title>
+<style>
+.data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
+.data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
+.data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
+.data-badge-unchecked{color:#284e82;background:#edf4ff;border-color:#bfd2ef}
+.data-badge-unavailable{color:#8b351f;background:#fff0eb;border-color:#e9bfb1}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#16293e;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}button,input,select{font:inherit;color:inherit;border:1px solid #d6dfe7;border-radius:7px;background:white;padding:10px 14px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover,tr[onclick]:hover,.item:hover{background:#edf5fa}button:focus-visible,input:focus,select:focus{outline:2px solid #1fa596}header{background:#11263d;color:white}nav,main{max-width:1460px;margin:auto;padding:0 4%}nav,.flex,.row,.brand,.tag,.actions{display:flex;align-items:center;gap:12px}.row{justify-content:space-between;flex-wrap:wrap}.actions{flex-wrap:wrap;gap:8px}nav{height:68px;gap:24px}.brand{font-size:21px;letter-spacing:-.7px;font-weight:650;margin-right:28px;gap:9px}nav button{background:transparent;border:1px solid transparent;color:#b8c8d7;min-height:40px;border-radius:9px;padding:8px 12px;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+nav button:hover{color:#fff;background:#ffffff12}
+nav button[aria-current=page]{color:#e4fffa;background:#1a4553;border-color:#4cdac2}
+@media(prefers-reduced-motion:reduce){nav button{transition:none}}.demo{color:#ffdc91;background:#ffffff10;border:1px solid #ffffff26;padding:4px 9px;border-radius:5px;font-size:12px;margin-left:auto}main{padding-top:30px;padding-bottom:50px}h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-.8px}h2{font-size:18px;letter-spacing:-.3px}h3{font-size:15px}p,small,.muted{color:#627489}p{margin-top:7px;line-height:1.55}small{display:block;font-size:13px;margin-top:5px}b{font-weight:600}.primary{background:#007c72;color:white;border-color:#007c72}.primary:hover{background:#05675f}.box{background:white;border:1px solid #dee5ec;border-radius:13px;overflow:hidden;box-shadow:0 2px 3px #16375204;margin-top:22px}.pad{padding:21px 24px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:20px 16px;border-top:1px solid #e6ecf1}th{font-size:12px;font-weight:600;color:#5a6e83;padding-block:12px;background:#f8fafc}td:first-child,th:first-child{padding-left:24px}tr[onclick],.item{cursor:pointer}.code{background:#ebf0f7;color:#405976;border-radius:7px;padding:8px;font:600 14px Consolas,monospace}.tag{display:inline-flex;font-size:13px;font-weight:600;gap:7px;padding:5px 10px;border-radius:6px;color:#08765d;background:#e4f7ef}.tag:before,.dot{content:"";width:7px;height:7px;background:currentColor;border-radius:50%;display:inline-block}.s2{color:#b73542;background:#ffebed}.s1{color:#965708;background:#fff2d6}.s3{color:#556781;background:#edf1f7}.strip{display:flex;gap:3px;height:27px;align-items:stretch}.strip i{width:5px;border-radius:2px;background:#48b69f}.strip .c2{background:#e95a63}.strip .c1{background:#e8a534}.strip .c3{background:#dce4ec}.split{display:grid;grid-template-columns:1.8fr 1fr;gap:20px}.item,.line{padding:18px 24px;border-top:1px solid #e6ecf1}.item .flex{align-items:flex-start}.link{color:#00786e;background:none;border:0;padding:5px}.right{text-align:right}.arrow{color:#768aa2;font-size:20px}.legend{font-size:12px;color:#65788c}.legend i{margin-right:5px}.icon{width:35px;height:35px;display:grid;place-items:center;border-radius:9px;font-size:19px;font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}label{display:block;font-weight:600;font-size:13px}label input:not([type=checkbox]),label select{width:100%;display:block;margin-top:7px;font-weight:400;font-size:14px}input[type=checkbox]{accent-color:#007c72;width:17px;height:17px;vertical-align:middle}.wide{grid-column:1/-1}.wizard{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;align-items:start}.step{display:flex;align-items:center;text-align:left;width:100%;gap:11px;border:0;padding:15px;color:#566a80}.step.on{background:#e5f6f2;color:#006c61}.step span{border-radius:50%;background:#eef2f6;padding:6px 10px}.on span{background:#007c72;color:white}.note{background:#eef5fb;padding:15px 18px;border-radius:8px;color:#435e77;line-height:1.55}.rule{padding:15px 0;border-bottom:1px solid #e2e9ee}.rule input[type=number]{width:83px}.rule label{font-size:15px}.rule small{margin-left:27px}.rule:last-child{border:0}dialog{border:none;border-radius:14px;padding:0;width:610px;color:inherit}dialog::backdrop{background:#0b223c70}.err{color:#b73542}button:disabled{opacity:.45;cursor:default}#msg{color:#ac3240}svg{vertical-align:middle}.foot{border-top:1px solid #e3eaf0}.num{font-size:23px;font-weight:600}.stats{display:flex;gap:30px}.stats div{min-width:80px}summary{cursor:pointer;color:#00786e;font-weight:600}details{margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:930px){nav{gap:12px;overflow:auto;white-space:nowrap}.brand{margin:0}.role{display:none}.split,.wizard{grid-template-columns:1fr;gap:0}.steps{display:flex;overflow:auto}.step{white-space:nowrap;width:auto}.pad,.item,.line{padding:16px}.grid{grid-template-columns:1fr}.stats{flex-wrap:wrap;gap:12px}h1{font-size:24px}.strip i{width:4px}main{padding-top:20px}}
+</style>
+<script src="AMSResolver_snapshot.local.js"></script><header><nav aria-label="Разделы AMSResolver"><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42d4ba"/><path d="M5 19h6l4-10 6 18 4-11 2 3h4" fill="none" stroke="#102940" stroke-width="3" stroke-linejoin="round"/></svg>AMSResolver</div><button onclick="home()">Мониторинг</button><button onclick="admin()">Каналы и правила</button><button onclick="sourceEditor()">Источники и сверка</button><button onclick="showAmosSnapshot()">Срез amos_ii</button><span class="demo">SQL-срез и демо</span><span class="role">Администратор</span></nav></header>
+<main></main><style>
+.data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
+.data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
+.data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
+.data-badge-unchecked{color:#284e82;background:#edf4ff;border-color:#bfd2ef}
+.data-badge-unavailable{color:#8b351f;background:#fff0eb;border-color:#e9bfb1}
+.cover td{padding-block:15px}.cover th,.cover td{padding-inline:13px}.cover :is(td,th):first-child{padding-left:24px}.cover td.right{font-weight:600;font-size:17px}.cover .ratio{min-width:145px}.track{display:flex;overflow:hidden;height:7px;background:#e6edf2;border-radius:4px;margin-top:8px}.track i{background:#159680}.track i.gap{background:#dd5361}.track i.wait{background:#edb145}.cover .tag{font-size:12px}.cover small{font-weight:400;font-size:12px}.cover td:last-child{padding-right:22px}.cover .link{text-align:left}.stage{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:12px}.stage strong{font-size:20px}.stage .code{text-align:center}.cover .pad{padding-bottom:16px}.cover .legend{padding-block:13px}.cover .muted{font-size:13px}
+</style>
+<script>
+const checks=[
+ {counts:[500,500,497],issues:[[],['М-58341','М-58342','М-58360'],[]],pending:[],reason:'Ошибка формирования строк. Отсутствует GUID номенклатуры.'},
+ {counts:[320,312,312],issues:[Array.from({length:8},(_,j)=>'Т-'+(7041+j)),[],[]],pending:[],reason:'До постановки в очередь не найдены связанные наряды в 217. Срок ожидания истёк.'},
+ {counts:[392,392,392],issues:[[],[],[]],pending:[]}
+]
+const names=['Ожидалось','В очереди зарегистрировано','Отправлено'],loss=['До очереди','До отправки'],evidence=['Документы из независимого перечня источника','Хотя бы одна регистрация в очереди','Успех передачи подтверждён шлюзом']
+function summaryRow(r,i){
+const applied=savedCoverage(i)
+if(applied) return profileCoverageRow(r,i,applied)
+let c=checks[i],a=c?.counts||[null,null,null],k=c?.issues.findIndex(x=>x.length),m=c?.issues.flat().length,wait=c?.pending.length,ratio=a[2]==null||!a[0]?null:a[2]/a[0]*100
+return `<tr onclick="reconcile(${i})"><td>${title(r)}</td>${a.map((v,j)=>'<td class=right>'+(v==null?dataBadge(!c?'empty':j===2?'unavailable':'unchecked'):fmt(v))+'</td>').join('')}<td class=ratio>${ratio==null?dataBadge('empty'):'<b>'+ratio.toLocaleString('ru',{maximumFractionDigits:2})+' %</b><div class=track><i style="width:'+ratio+'%"></i>'+(m?'<i class=gap style="min-width:3px;width:'+100*m/a[0]+'%"></i>':'')+(wait?'<i class=wait style="min-width:3px;flex:1"></i>':'')+'</div>'}</td><td>${!c?tag(3):m?tag(r.s,loss[k]+' · '+m):a.some(v=>v==null)?dataBadge('unchecked'):tag(0,'Нет расхождений')}${wait?'<small>Ещё '+wait+' ожидают отправки в пределах срока</small>':''}</td><td><button type=button class=link aria-label="${c?'Сверка отправки':'Карточка канала'} ${esc(r.code)}">${c?'Сверка отправки':'Карточка канала'} ›</button></td></tr>`
+}
+function reconcile(i){
+const applied=savedCoverage(i)
+if(applied) return showCoverage(i,applied)
+let r=all()[i],c=checks[i];if(!c)return detail(i)
+dlg.innerHTML=`<div class="pad row">${title(r)}<button onclick="dlg.close()">Закрыть</button></div><div class=line><h2>Сверка отправки за 27 декабря</h2><p>С 00:00 до 14:24 МСК · Повторные попытки учитываются один раз. Для документа проверяются все обязательные события.</p></div>${c.counts.map((v,j)=>`<div class="line stage"><span class=code>${j+1}</span><div><b>${names[j]}</b><small>${v==null?'Источник результата отправки недоступен.':evidence[j]}</small></div><strong>${v==null?dataBadge(j===2?'unavailable':'unchecked'):fmt(v)}</strong></div>${j&&c.issues[j-1].length?`<div class="line s${r.s}"><b>${loss[j-1]} · ${c.issues[j-1].length}</b><p style="color:inherit">${c.reason}</p><p style="color:inherit">${c.issues[j-1].join(' · ')}</p></div>`:''}`).join('')}${c.pending.length?'<div class=line><b>В пределах срока · '+c.pending.join(', ')+'</b><p>Срок отправки ещё не истёк.</p></div>':''}<div class=line><button class=primary onclick="dlg.close();detail(${i})">Открыть карточку канала</button></div>`;dlg.showModal()}
+</script>
+<dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),root=$('main'),dlg=$('dialog'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;'),states=['В норме','Задержка','Ошибка','Нет данных'],tag=(s,t=states[s])=>s===3&&t===states[3]?dataBadge('empty'):'<span class="tag s'+s+'">'+t+'</span>',fmt=n=>n==null?'—':n.toLocaleString('ru'),monitorFilters = {pilotSearch:'',pilotState:'',journalSearch:'',onlyJournalErrors:false,journalState:''}
+function nav(section) {
+  for (const [id,value] of Object.entries(monitorFilters)) {
+    const field = document.getElementById(id)
+    if (field) monitorFilters[id] = typeof value === 'boolean' ? field.checked : field.value
+  }
+  document.querySelectorAll('nav button').forEach((button,index) => {
+    if (index === section) button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
+  })
+}
+let rows=[
+{code:'219',name:'Материалы',s:2,n:1284,fail:3,queue:12,time:'14:21:08',since:'14:12',why:'Ошибка обработки 3 строк',desc:'Для трёх списаний отсутствует GUID номенклатуры.',ids:['58341','58342','58360'],doc:'id_wo_toir',key:'itemID',entity:'entityID',source:'219_TMCUSED-TOIR-GDP'},
+{code:'220',name:'Трудозатраты',s:1,n:648,fail:0,queue:0,time:'14:16:41',since:'14:19',why:'8 документов до очереди',desc:'Для восьми строк нет записи связанного наряда в 217. Старейшая ожидает 15 минут.',ids:['7041','7042','7043','7044','7045','7046','7047','7048'],doc:'id_document',key:'itemID',entity:'entityID',source:'220_LOGDISCIPLINE-TOIR-GDP',dep:'217'},
+{code:'217',name:'Наряды',s:0,n:392,fail:0,queue:0,time:'14:23:36',why:'Без нарушений',desc:'Ошибок и просроченных строк не обнаружено. Успешная отправка подтверждена шлюзом в демонстрационном сценарии.',ids:['180241'],doc:'id_wo_toir',key:'itemID',entity:'entityID',source:'217_WORKORDER-TOIR-GDP'}]
+const dataStatuses = {
+  empty: {label:'Нет данных', icon:'–'},
+  unchecked: {label:'Не проверено', icon:'?'},
+  unavailable: {label:'Результат недоступен', icon:'!'}
+}
+function dataBadge(key, count) {
+  const {label,icon} = dataStatuses[key]
+  return `<span class="data-badge data-badge-${key}"><span class=data-badge-icon aria-hidden=true>${icon}</span>${label}${count == null ? '' : ' · '+fmt(count)}</span>`
+}
+let saved=[],draft,step,idx,pilotSort='',pilotDirection=-1
+try{saved=JSON.parse(localStorage.amsDemo3||'[]')}catch{}
+function persist(){try{localStorage.amsDemo3=JSON.stringify(saved)}catch{}}
+const all=()=>rows.concat(saved),route=r=>esc(r.from||'AMOS')+' → '+esc(r.to||'1С'),title=r=>'<div class="flex"><span class="code">'+esc(r.code)+'</span><div><b>'+esc(r.name)+'</b><small>'+route(r)+'</small></div></div>'
+function bars(r){return '<div class="strip">'+Array.from({length:30},(_,i)=>'<i title="'+(i===29?'14:20–14:24':new Date(Date.UTC(2026,11,27,12,24+i*4)).toISOString().slice(11,16))+' · '+states[r.s===3?3:i>=27+(r.s===1?1:0)?r.s:0]+'" class="c'+(r.s===3?3:i>=27+(r.s===1?1:0)?r.s:0)+'"></i>').join('')+'</div>'}
+function home(){nav(0);root.innerHTML=`
+<div class=row><div><h1>Мониторинг обменов</h1><p>Селигдар &nbsp; / &nbsp; ПРОД &nbsp; / &nbsp; Datagram 01 &nbsp; · &nbsp; 27 декабря 2026, 14:24 МСК</p></div><div class=actions><button onclick="admin()">Настроить каналы</button><button class=primary onclick="edit()">＋ Добавить канал</button></div></div>
+${journalPanel()}
+
+<section class="box cover"><div class="row pad"><div><h2>Полнота отправки из АС ТОиР · демо</h2><p>Сегодня, 00:00–14:24 МСК · Исходные примеры и результаты сохранённых профилей</p></div><span class=muted id=coverageNotice role=status>Отправлено / ожидалось</span></div>
+<div class=scroll><table><thead><tr><th>Канал</th><th class=right>Ожидалось</th><th class=right>Встали в очередь</th><th class=right>Отправлено</th><th>Полнота отправки</th><th>Расхождения</th><th></th></tr></thead><tbody id=coverage></tbody></table></div>
+<div class="line legend">Для сохранённых профилей показаны несовпадения ключей в тестовых строках. В исходных примерах расхождения учитывают ошибки и просрочки.</div></section>
+<section class=box><div class="row pad"><h2>Работа пилотных каналов · демо</h2><span class=muted id=count role=status></span></div>
+<div class="line actions" role=group aria-label="Фильтры пилотных каналов">
+  <input id=pilotSearch type=search placeholder="Код или название" aria-label="Поиск по пилотным каналам" oninput="renderPilotChannels()" aria-controls=operations>
+  <select id=pilotState aria-label="Состояние пилотного канала" onchange="renderPilotChannels()" aria-controls=operations><option value="">Все состояния</option>${states.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')}</select>
+  <button type=button onclick="resetPilotTable()">Сбросить</button>
+</div><div class=scroll><table><thead><tr><th>Канал</th><th>Состояние</th><th>Последние 2 часа</th><th>Подготовка</th><th class=right>Строк за день</th><th class=right id=pilotSortQueue><button type=button class=link onclick="sortPilotTable('queue')">В очереди <span aria-hidden=true>↕</span></button></th><th class=right id=pilotSortFail><button type=button class=link onclick="sortPilotTable('fail')">Ошибок <span aria-hidden=true>↕</span></button></th><th></th></tr></thead><tbody id=operations></tbody></table></div>
+<div class="line row legend"><span>Время подготовки не подтверждает отправку. Прочерк означает отсутствие данных.</span><div class=actions>${['Норма','Задержка','Ошибка','Нет данных'].map((s,i)=>'<span><i class=dot style="color:'+['#48b69f','#e8a534','#e95a63','#c4cfda'][i]+'"></i>'+s+'</span>').join(' &nbsp; ')}</div></div></section>
+<div class=split><section class=box><div class="pad flex"><h2>Открытые инциденты</h2><b class=code>2</b></div>${rows.slice(0,2).map((r,i)=>`<div class="row item" onclick="detail(${i})"><div class=flex><span class="icon s${r.s}">!</span><div><h3>${i?'Нет связанных нарядов в 217':'Не заполнен GUID номенклатуры'}</h3><small>${r.code} · ${r.name} &nbsp; / &nbsp; ${r.ids.length} ${i?'строк в ожидании':'строки'}</small></div></div><button class=link>с ${r.since} &nbsp; ›</button></div>`).join('')}</section>
+<section class=box><div class=pad><h2>Инфраструктура</h2></div>${['AMSResolver','SQL Server · amos_ii','Datagram 01'].map((s,i)=>'<div class="line row" style="padding-block:11px"><b>'+s+'</b>'+tag(0,['Опрос 14:24:00','Доступен','Запущен'][i])+'</div>').join('')}</section></div>`;
+  for (const [id,value] of Object.entries(monitorFilters)) {
+    const field = document.getElementById(id)
+    if (typeof value === 'boolean') field.checked = value
+    else field.value = value
+  }
+  renderJournalRows()
+  $('#coverage').innerHTML = all().map(summaryRow).join('')
+  renderPilotChannels()
+}
+function resetPilotTable() {
+  $('#pilotSearch').value = ''
+  $('#pilotState').value = ''
+  pilotSort = ''
+  pilotDirection = -1
+  renderPilotChannels()
+}
+function sortPilotTable(key) {
+  pilotDirection = pilotSort === key ? -pilotDirection : -1
+  pilotSort = key
+  renderPilotChannels()
+}
+function renderPilotChannels() {
+  const channels = all()
+  const search = $('#pilotSearch').value.trim().toLowerCase()
+  const state = $('#pilotState').value
+  const matching = channels.map((r,i) => ({r,i})).filter(({r}) =>
+    (state === '' || Number(state) === r.s) &&
+    (r.name + ' ' + r.code).toLowerCase().includes(search))
+  if (pilotSort) matching.sort((a,b) => {
+    const left = a.r[pilotSort], right = b.r[pilotSort]
+    if (left == null) return right == null ? a.i - b.i : 1
+    if (right == null) return -1
+    return (left - right) * pilotDirection || a.i - b.i
+  })
+  for (const [key,id] of [['queue','#pilotSortQueue'],['fail','#pilotSortFail']]) {
+    const header = $(id)
+    const active = pilotSort === key
+    if (active) header.setAttribute('aria-sort', pilotDirection === 1 ? 'ascending' : 'descending')
+    else header.removeAttribute('aria-sort')
+    header.querySelector('span').textContent = active ? (pilotDirection === 1 ? '↑' : '↓') : '↕'
+  }
+  $('#operations').innerHTML = matching.map(({r,i}) => `<tr onclick="detail(${i})"><td>${title(r)}</td><td>${tag(r.s)}<small>${r.why||'Опрос не выполнялся'}</small></td><td>${bars(r)}</td><td>${r.time||'—'}</td><td class=right>${fmt(r.n)}</td><td class=right>${fmt(r.queue)}</td><td class="right ${r.fail?'err':''}"><b>${fmt(r.fail)}</b></td><td><button type=button class=link aria-label="Карточка канала ${esc(r.code)}">Карточка канала ›</button></td></tr>`).join('') || '<tr><td colspan=8>Нет подходящих каналов</td></tr>'
+  $('#count').textContent = `Показано ${matching.length} из ${channels.length}`
+}
+function sentStatus(i) {
+  const coverage = savedCoverage(i)
+  const check = coverage || checks[i]
+  if (!check) return dataBadge('empty')
+  return check.counts[2] == null ? dataBadge(coverage ? 'unchecked' : 'unavailable') : fmt(check.counts[2])
+}
+function detail(i){let r=all()[i];dlg.innerHTML=`<div class="pad row"><div><h2>Карточка канала</h2>${title(r)}</div><button onclick="dlg.close()">Закрыть</button></div><div class=line>${tag(r.s)}<p>${r.desc||'Профиль добавлен на стенд. Реального опроса нет.'}</p></div><div class=line><b>Источник</b><p>${esc(r.source)} · ${esc(r.entity)} + ${esc(r.key)}</p><p>Отправлено · ${sentStatus(i)}</p></div>${r.ids?`<div class=line><h3>Строки · ${r.ids.length}</h3>${r.ids.map((id,j)=>`<details><summary>itemID ${id} · Наряд № ${180241+j}</summary><p>${i===1?'14:09 · Событие найдено в источнике<br>14:24 · Нет  217 по id_wo_toir. Пакет не создан.':i===0?'14:11 · Создан пакет № 8642<br>14:12 · Попытка 1. Ошибка формирования строки<br>GUID номенклатуры отсутствует.':'14:23 · Пакет подготовлен<br>14:24 · Шлюз подтвердил отправку.'}</p></details>`).join('')}</div>`:''}<div class=line><button class=primary onclick="dlg.close();edit(${i})">${i<3?'Создать на основе канала':'Изменить профиль'}</button></div>`;dlg.showModal()}
+</script>
+<script>
+const stages=['Основные данные','Источник и поля','Правила контроля','Проверка'],defaults={name:'',code:'',from:'AMOS',to:'1С',source:'Документы · пример',doc:'document_id',key:'line_id',entity:'event_id',period:30,age:10,delay:true,error:true,idle:false,limit:30,dep:'',notify:'Только в интерфейсе',level:'Предупреждение',s:3}
+function admin(){nav(1);root.innerHTML=`<div class=row><div><h1>Каналы и правила</h1><p>Селигдар · ПРОД · Datagram 01</p></div><button class=primary onclick="edit()">＋ Добавить канал</button></div><section class=box><div class=pad><h2>Профили маршрутов</h2><p>Базовые профили доступны для копирования. Изменения демо-профилей сохраняются в этом браузере.</p></div>${all().map((r,i)=>`<div class="line row">${title(r)}<span class=muted>${esc(r.source)}</span><div class=actions><button class=link onclick="sourceEditor(${i})">Настроить сверку</button><button class=link onclick="edit(${i},true)">Копировать</button><button onclick="edit(${i},false,2)">${i<3?'Правила шаблона':'Изменить'}</button></div></div>`).join('')}</section>`}
+function edit(i=-1,copy=false,start=0){nav(1);idx=i>=3&&!copy?i:-1;let r=all()[i];draft={...defaults};if(r)for(let k in defaults)if(k in r)draft[k]=r[k];if(idx<0&&r){draft.code='';draft.name=r.name+' · копия'}step=start;wizard();window.scrollTo(0,0)}
+function field(k,t,opts,type='text'){let v=draft[k];return `<label>${t}${opts?`<select name="${k}">${opts.map(x=>'<option '+(x===v?'selected':'')+' value="'+esc(x)+'">'+(esc(x)||'Нет зависимости')+'</option>').join('')}</select>`:`<input required maxlength=60 type=${type} ${type==='number'?'min=1 max=86400':''} name="${k}" value="${esc(v)}">`}</label>`}
+function rule(k,t,h,n,u){return `<div class="row rule"><div><label><input type=checkbox name="${k}" ${draft[k]?'checked':''}> ${t}</label><small>${h}</small></div>${n?`<div class=flex><input aria-label="${t}" type=number name="${n}" min=1 max=1440 required value="${esc(draft[n])}" ${draft[k]?'':'disabled'}>${u}</div>`:tag(3,'Сразу')}</div>`}
+function wizard(){let d=draft,sources=[...new Set([defaults.source,...rows.map(r=>r.source)])],fields=d.source===defaults.source?['document_id','line_id','event_id','batch_id']:['id_wo_toir','itemID','entityID','DeliveryID',...(d.source.startsWith('220')?['id_document']:[])];let body=[
+`<div class=grid>${field('name','Название канала')}${field('code','Уникальный код')}${field('from','Отправитель')}${field('to','Получатель')}${field('period','Интервал опроса, сек.',null,'number')}${field('notify','Оповещения',['Только в интерфейсе','Группа сопровождения · демо'])}<div class="note wide">Для примера можно добавить «Заявки» с кодом REQ. В деморежиме сообщения не отправляются.</div></div>`,
+`<div class=grid><div class=wide>${field('source','Запрос из каталога · только чтение',sources)}<p>Для нового обмена выберите «Документы · пример». В рабочей системе каталог содержит согласованные запросы администратора.</p></div>${field('doc','Документ',fields)}${field('entity','Событие',fields)}${field('key','Строка события',fields)}<div class="note wide">Ключ для сверки состоит из полей события и . Источник примеров также передаёт возраст ожидания и признак ошибки.</div></div>`,
+`${rule('error','Ошибка обработки','Открыть инцидент при окончательной ошибке')}${rule('delay','Задержка в очереди','Возраст необработанной строки превышает порог','age','мин')}${rule('idle','Пропущен запуск','Только для регулярного расписания · интервал','limit','мин')}<div class="grid rule">${field('level','Уровень при превышении порога',['Предупреждение','Критично'])}${field('dep','Требовать запись в канале',['',...all().filter((r,i)=>i!==idx).map(r=>r.code)])}</div><div class=note>Связь проверяется по полю связи из запроса (для 220 → 217 это id_wo_toir). Если запись отсутствует, показать причину ожидания. При отказе источника — «Не проверено».</div>`,
+`<div class=note>Пробный расчёт по условным событиям. SQL-запросы не выполняются, инциденты и уведомления не создаются.</div><div class=rule><b>${esc(d.code)} · ${esc(d.name)}</b><p>${route(d)} · Опрос каждые ${esc(d.period)} сек. · ${esc(d.notify)}</p><p>${esc(d.source)} · ${esc(d.doc)} / ${esc(d.entity)} + ${esc(d.key)}</p></div>${preview()}<p>После сохранения канал появится на экране мониторинга со статусом «Нет данных».</p>`][step]
+root.innerHTML=`<button class=link onclick="admin()">← Каналы и правила</button><div class=row style="margin-top:12px"><h1>${idx<0?'Новый канал':'Изменение канала'}</h1><span class=muted>Селигдар &nbsp; / &nbsp; ПРОД &nbsp; / &nbsp; Datagram 01</span></div><div class=wizard><aside class="box steps" style="padding:10px">${stages.map((s,i)=>`<button class="step ${step===i?'on':''}" onclick="go(${i})" ${i>step+1?'disabled':''}><span>${i+1}</span>${s}</button>`).join('')}</aside><section class=box><form><div class=pad><h2>${stages[step]}</h2><p>${['Укажите направление обмена и периодичность проверки.','Сопоставьте поля источника с данными мониторинга.','Выберите, когда открывать инцидент и что считать задержкой.','Так сработают выбранные правила на тестовых примерах.'][step]}</p><div style="margin-top:20px">${body}</div><p id=msg role=alert></p></div><div class="row pad foot"><button type=button onclick="${step?'go('+(step-1)+')':'admin()'}">${step?'Назад':'Отмена'}</button><button class=primary>${['Далее →','Далее →','Проверить правила →','Сохранить в демо'][step]}</button></div></form></section></div>`
+$('form').onsubmit=e=>{e.preventDefault();go(step+1)}
+$('form').oninput=e=>{let el=e.target;d[el.name]=el.type==='checkbox'?el.checked:el.value.trim();if(el.name==='source'){let r=rows.find(x=>x.source===d.source)||defaults;for(let k of ['key','doc','entity'])d[k]=r[k];wizard()}if(el.type==='checkbox')wizard()}}
+function preview(){let d=draft,a=[['Окончательная ошибка ',d.error?tag(2,'Инцидент'):tag(3,'Отключено')],... [4,15].map(m=>['В очереди '+m+' мин',!d.delay?tag(3,'Отключено'):m>d.age?tag(d.level==='Критично'?2:1,d.level):tag(0)])];if(d.idle)a.push(['Нет запуска 45 мин',45>d.limit?tag(d.level==='Критично'?2:1,d.level):tag(0)]);if(d.dep)a.push(['Нет документа в '+esc(d.dep),tag(3,'Ожидание связи')]);return a.map(([s,t])=>'<div class="row rule">'+s+t+'</div>').join('')}
+function go(n){let d=draft,msg=t=>$('#msg').textContent=t;if(n>step){if(!$('form').reportValidity())return;if(!d.code||!d.name||!d.from||!d.to||all().some((r,i)=>i!==idx&&r.code.toLowerCase()===d.code.toLowerCase())){if(step!==0){step=0;wizard()}return msg('Укажите название, направление и свободный код канала.')}if(d.key===d.entity)return msg('Выберите разные поля события и .');if(!d.error&&!d.delay&&!d.idle&&!d.dep)return msg('Включите хотя бы одну проверку.');let seen=new Set([d.code]),dep=d.dep;while(dep){if(seen.has(dep))return msg('Циклическая зависимость. Выберите другой канал.');seen.add(dep);dep=all().find(r=>r.code===dep)?.dep}if(idx>=3&&d.code!==all()[idx].code&&all().some(r=>r.dep===all()[idx].code))return msg('На код ссылается другой канал. Сначала измените зависимость.')}
+if(n===4){if(idx<0)saved.push(d);else saved[idx-3]=d;persist();home()}else{step=n;wizard()}window.scrollTo(0,0)}
+</script>
+
+
+
+
+<style>
+.data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
+.data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
+.data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
+.data-badge-unchecked{color:#284e82;background:#edf4ff;border-color:#bfd2ef}
+.data-badge-unavailable{color:#8b351f;background:#fff0eb;border-color:#e9bfb1}
+.sources textarea{width:100%;margin-top:7px;min-height:180px;padding:12px;border:1px solid #d6dfe7;border-radius:8px;color:#213d56;background:#f7fafc;font:13px/1.6 Consolas,monospace;resize:vertical;tab-size:4}.sources textarea:focus{outline:2px solid #1fa596}.sources .step{margin-bottom:5px}.sources .step small{margin-top:3px;font-size:12px}.sources .foot{background:#f8fafc}.sources th,.sources td{padding-block:11px}.sources .guide{margin:18px 0}.sources .example{margin:16px 0}.sources .bar{margin-bottom:16px}.sources #sourceMessage{min-height:20px}.sources .checks{margin-top:20px}.sources .checklist{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sources .checklist div{padding:10px;border:1px solid #e6ecf1;border-radius:8px}.sources .checklist strong{display:block;font-size:21px;margin-top:3px}.sources .stats{gap:10px}.sources .short{min-height:105px}dialog.sources{width:min(980px,94vw);max-height:90vh}@media(max-width:650px){.sources .checklist{grid-template-columns:1fr 1fr}}
+</style>
+<style>
+.data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
+.data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
+.data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
+.data-badge-unchecked{color:#284e82;background:#edf4ff;border-color:#bfd2ef}
+.data-badge-unavailable{color:#8b351f;background:#fff0eb;border-color:#e9bfb1}
+.journal{margin-bottom:26px}.journal .metrics{display:flex;flex-wrap:wrap;gap:12px;padding:0 24px 18px}.journal .metric{padding:10px 14px;background:#f3f7fa;border-radius:8px;min-width:145px}.journal .metric b{display:block;font-size:19px;margin-top:3px}.journal .scroll{max-height:418px}.journal th{position:sticky;top:0;z-index:1}.journal th,.journal td{padding-block:11px}.journal .id{font:13px Consolas,monospace}.journal .line{padding-block:13px}.journal .pad{gap:16px}
+</style>
+<script>
+let journalRows=globalThis.amsResolverLocalSnapshot?.journalRows??[]
+function journalPanel() {
+  const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
+  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p>amos_ii · Пакеты за всю доступную историю</p><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p></div>
+    <div class=actions><input type=search aria-label="Поиск по журналу" id=journalSearch placeholder="Код или имя канала" oninput="renderJournalRows()"><label><input type=checkbox id=onlyJournalErrors onchange="renderJournalRows()"> Только с ошибками</label><select aria-label="Состояние каталога" id=journalState onchange="renderJournalRows()"><option value="">Все каналы</option><option value="disabled">Отключённые</option><option value="empty">Без пакетов</option></select></div></div>
+    <div class=metrics id=journalMetrics>${[['Каналы',journalRows.length],['Отключены в настройках',journalRows.filter(row=>row[8]).length],['Без пакетов',journalRows.filter(row=>!row[1]).length],['Пакеты',sums[0]],['Пакеты с ошибкой',sums[1]],['Ошибки получения пакета',sums[2]]].map(([label,n])=>`<div class=metric><span>${label}</span><b>${fmt(n)}</b></div>`).join('')}</div>
+    <div class=scroll tabindex=0 aria-label="Журнал каналов"><table><thead><tr><th>Канал</th><th>Направление и настройка</th><th class=right>Пакеты</th><th class=right>Launched</th><th class=right>Completed</th><th class=right>Пакеты с ошибкой</th><th class=right>Ошибки получения пакета</th><th>Последний пакет</th><th>Журнал пакетов</th></tr></thead><tbody id=journalBody></tbody></table></div>
+    <div class="line legend">Launched и Completed — технические отметки. Ошибки получения пакета взяты из отдельного журнала DeliveryWeAreGo. Направление взято из ChannelFilter или определено по обработчику в исходниках Селигдара. Состояние показывает настройку каталога.</div></section>`
+}
+let journalLive={snapshot:null,error:null,pollSeconds:null}
+function journalStatusText() {
+  if(location.protocol==='file:') return journalRows.length?'Сохранённый SQL-срез · для автообновления откройте локальный AMSResolver':'Для получения данных откройте локальный AMSResolver'
+  if(journalLive.snapshot) {
+    const time=new Date(journalLive.snapshot.capturedAt).toLocaleString('ru')
+    const extra=journalLive.snapshot.unmappedErrors?' · Ошибок без привязки: '+journalLive.snapshot.unmappedErrors:''
+    return 'Последний успешный опрос: '+time+extra+(journalLive.error?' · Данные устарели. '+journalLive.error:' · Опрос каждые '+journalLive.pollSeconds+' сек.')
+  }
+  return (journalLive.error||'Выполняется первый опрос SQL…')+' · На экране сохранённый срез'
+}
+function updateJournalMetrics() {
+  const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
+  const metrics=[journalRows.length,journalRows.filter(row=>row[8]).length,journalRows.filter(row=>!row[1]).length,...sums]
+  document.querySelectorAll('#journalMetrics b').forEach((value,i)=>value.textContent=fmt(metrics[i]))
+}
+async function refreshLiveJournal() {
+  const previous=journalLive.snapshot?.capturedAt
+  try {
+    const response=await fetch('/api/journal',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+    if(!response.ok) throw new Error('HTTP')
+    const latest=await response.json()
+    journalLive={...latest,snapshot:latest.snapshot||journalLive.snapshot,error:latest.error||(!latest.snapshot&&journalLive.snapshot?"Ожидается новый опрос SQL.":null)}
+    if(latest.snapshot && latest.snapshot.capturedAt!==previous) {
+      journalRows=latest.snapshot.rows
+      if($('#journalBody')) {
+        updateJournalMetrics()
+        renderJournalRows()
+      }
+    }
+  } catch {
+    journalLive.error='Локальный сервис недоступен.'
+  }
+  if($('#journalLiveStatus')) $('#journalLiveStatus').textContent=journalStatusText()
+  setTimeout(refreshLiveJournal,5000)
+}
+if(location.protocol==='http:' || location.protocol==='https:') refreshLiveJournal()
+function renderJournalRows() {
+  const query=$('#journalSearch').value.toLowerCase().trim()
+  const onlyErrors=$('#onlyJournalErrors').checked
+  const catalogFilter=$('#journalState').value
+  const filtered=journalRows.filter(row=>row[0].toLowerCase().includes(query)
+    && (!onlyErrors || row[4] || row[5])
+    && (catalogFilter!=='disabled' || row[8])
+    && (catalogFilter!=='empty' || row[1]===0))
+  $('#journalBody').innerHTML=filtered.map(([channel,packages,launched,completed,errors,early,last,direction,disabled,directionSource,inCatalog,hasFilter,conflicting])=>{
+    const routeIndex=rows.findIndex(route=>route.source===channel)
+    const details=routeIndex<0?'—':`<button class=link onclick="openPilot(${routeIndex})" aria-label="Журнал пакетов ${esc(channel)}">Журнал пакетов ›</button>`
+    return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Включён":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}</td></tr>`
+  }).join('')||'<tr><td colspan=9>Каналы не найдены</td></tr>'
+}
+</script>
+<script>
+const exchangeStages = [
+  {name:'Ожидалось', source:'Бизнес-источник', view:'Expected', doc:'order_id', event:'event_code'},
+  {name:'В очереди', source:'Datagram', view:'Queued', doc:'doc_no', event:'entity_key'},
+  {name:'Отправлено', source:'Шлюз', view:'Sent', doc:'external_id', event:'event_type'}
+]
+const exchangeLabels = ['До очереди','До отправки']
+let sourceRoute = 0, sourceStage = 0, sourceProfile
+let sourceProfiles = {}
+try { sourceProfiles = JSON.parse(localStorage.amsSources||'{}') } catch {}
+function sampleProfile() {
+  const events = [['A-101','создание'],['A-101','закрытие'],['A-102','создание'],['A-103','создание'],['A-104','создание']]
+  return {mode:'event', stages:exchangeStages.map((stage,index)=>({
+    enabled:true, connection:stage.source, sql:[
+      'SELECT '+stage.doc+', '+stage.event,
+      'FROM demo.'+stage.view,
+      ...(index ? [] : ['WHERE due_at >= @FromUtc AND due_at < @ToUtc']),
+      ...(index ? ['WHERE event_at < @ToUtc'] : [])
+    ].join('\n'),
+    doc:stage.doc, event:stage.event,
+    sample:JSON.stringify(events.slice(0,5-index).map(([document,event])=>({[stage.doc]:document,[stage.event]:event})),null,2)
+  }))}
+}
+function profileKey(index=sourceRoute) {
+  return index<rows.length?'template-'+index:all()[index].code
+}
+function savedCoverage(index) {
+  const profile=sourceProfiles[profileKey(index)]
+  return profile ? calculateCoverage(profile) : null
+}
+function sourceEditor(route=0) {
+  sourceRoute=route
+  sourceStage=0
+  sourceProfile=structuredClone(sourceProfiles[profileKey()]||sampleProfile())
+  renderSources()
+  window.scrollTo(0,0)
+}
+function renderSources() {
+  nav(2)
+  const stage=sourceProfile.stages[sourceStage], active=exchangeStages[sourceStage]
+  root.innerHTML=`
+  <div class="sources">
+    <div class=row><div><h1>Источники и правила сверки</h1><p>SQL-запросы для этапов обмена и общие ключи документов.</p></div>
+      <label>Канал <select id=sourceRoute>${all().map((r,i)=>`<option value="${i}" ${i===sourceRoute?'selected':''}>${esc(r.code)} · ${esc(r.name)}</option>`).join('')}</select></label>
+    </div>
+    <div class=wizard><aside class="box steps" style="padding:10px" aria-label="Этапы сверки">
+      ${exchangeStages.map((s,i)=>`<button class="step ${i===sourceStage?'on':''}" onclick="selectSourceStage(${i})" ${i===sourceStage?'aria-current="step"':''}><span>${i+1}</span><div>${s.name}<small>${sourceProfile.stages[i].enabled?esc(sourceProfile.stages[i].connection)||'Укажите подключение':'Не проверяется'}</small></div></button>`).join('')}
+    </aside>
+    <section class=box><form id=sourceForm>
+      <div class=pad><div class="row bar"><h2>${active.name}</h2>${sourceStage?`<label><input type=checkbox name=enabled ${stage.enabled?'checked':''}> Проверять этап</label>`:''}</div>
+        <div class=grid>
+          <label>Подключение<select name=connection>${exchangeStages.map(s=>`<option ${s.source===stage.connection?'selected':''}>${s.source}</option>`).join('')}</select></label>
+          <label>Сопоставление<select id=sourceMode><option value=event ${sourceProfile.mode==='event'?'selected':''}>Документ + обязательное событие</option><option value=document ${sourceProfile.mode==='document'?'selected':''}>Только документ</option></select></label>
+        </div>
+        <div class=guide><label>SQL-запрос<textarea name=sql spellcheck=false>${esc(stage.sql)}</textarea></label>
+        <small>${sourceStage?'@ToUtc — момент сверки. Поздние состояния связываются с ожидаемыми событиями по ключу.':'@FromUtc и @ToUtc задают период возникновения обязательств [начало, конец).'} Параметры передаются отдельно от текста.</small></div>
+        <div class=grid>
+          <label>Колонка ключа документа<input name=doc placeholder="Например, order_id" value="${esc(stage.doc)}"></label>
+          <label>Колонка ключа события<input name=event placeholder="Например, event_code" value="${esc(stage.event)}" ${sourceProfile.mode==='document'?'disabled':''}></label>
+        </div>
+        <details class=example><summary>Пример результата SQL · JSON</summary><p>Вставьте массив строк запроса. Для ключей используйте строки; составные ключи можно подготовить в SQL отдельными колонками.</p><label>Тестовые строки<textarea class=short name=sample spellcheck=false>${esc(stage.sample)}</textarea></label></details>
+        <div class=note>Подключения и запросы показаны на условной схеме demo. Проверка использует JSON из каждого этапа. В рабочей системе запросы выполняются от учётной записи с правами чтения.</div>
+        <p id=sourceMessage role=status></p>
+      </div>
+      <div class="row pad foot"><button type=button onclick="checkSources()">Проверить сопоставление</button><button class=primary>Сохранить профиль</button></div>
+    </form></section></div></div>`
+  $('#sourceRoute').onchange=e=>sourceEditor(Number(e.target.value))
+  $('#sourceMode').onchange=e=>{ captureSourceStage();sourceProfile.mode=e.target.value;renderSources() }
+  $('#sourceForm').onsubmit=e=>{e.preventDefault();saveSources()}
+}
+function captureSourceStage() {
+  const data = new FormData($('#sourceForm')), stage=sourceProfile.stages[sourceStage]
+  for (const field of ['connection','sql','doc','event','sample']) {
+    if(data.has(field)) stage[field]=data.get(field).trim()
+  }
+  stage.enabled=sourceStage===0||data.has('enabled')
+}
+function selectSourceStage(index) {
+  captureSourceStage()
+  sourceStage=index
+  renderSources()
+}
+function checkStage(stage,index,mode) {
+  if(!stage.enabled) return null
+  const name=exchangeStages[index].name
+  if(!/^\s*(SELECT|WITH)\b/i.test(stage.sql)) throw new Error(name+' · Укажите запрос SELECT или WITH.')
+  if(!stage.doc || (mode==='event' && (!stage.event || stage.doc===stage.event))) {
+    throw new Error(name+' · Укажите колонки ключа.')
+  }
+  let records
+  try { records=JSON.parse(stage.sample) } catch { throw new Error(name+' · Исправьте JSON примера.') }
+  if(!Array.isArray(records)) throw new Error(name+' · Ожидается массив строк.')
+  const matches=new Map()
+  records.forEach((record,row)=>{
+    const document=record?.[stage.doc], event=mode==='event'?record?.[stage.event]:null
+    if(typeof document!=='string'||!document.trim()||
+       (mode==='event'&&(typeof event!=='string'||!event.trim()))) {
+      throw new Error(name+' · Строка '+(row+1)+'. Проверьте колонки и непустые строковые значения ключа.')
+    }
+    const key=JSON.stringify([document,event])
+    matches.set(key,{document,event,key})
+  })
+  return {matches, repeats:records.length-matches.size}
+}
+function calculateCoverage(profile) {
+  const stages=profile.stages.slice(0,exchangeStages.length).map((stage,index)=>checkStage(stage,index,profile.mode))
+  const expected=stages[0].matches
+  const grouped=Map.groupBy(expected.values(),entry=>entry.document)
+  const counts=stages.map(stage=>stage===null?null:[...grouped.values()].filter(events=>events.every(entry=>stage.matches.has(entry.key))).length)
+  const documents=[...grouped].map(([document,events])=>{
+    const statuses=stages.map(stage=>stage===null?null:events.filter(entry=>stage.matches.has(entry.key)).length)
+    const gap=statuses.findIndex(count=>count===null||count<events.length)
+    return {document,events,statuses,gap}
+  })
+  const issues=exchangeLabels.map((_,i)=>documents.filter(d=>d.gap===i+1 && d.statuses[d.gap]!==null))
+  const unknown=documents.filter(d=>d.gap>=0 && d.statuses[d.gap]===null).length
+  const notes=stages.flatMap((stage,i)=>{
+    if(!stage) return []
+    const extra=[...stage.matches.keys()].filter(k=>!expected.has(k)).length
+    return (stage.repeats||extra)?[exchangeStages[i].name+' · повторов ключа '+stage.repeats+', ключей вне перечня '+extra]:[]
+  })
+  return {counts,documents,issues,unknown,notes}
+}
+function checkSources() {
+  captureSourceStage()
+  try { showCoverage(sourceRoute,calculateCoverage(sourceProfile),true) }
+  catch(error) { $('#sourceMessage').textContent=error.message }
+}
+function showCoverage(index,{counts,documents,notes},preview=false) {
+  const matrix=documents.map(({document,events,statuses,gap})=>{
+    const result=gap<0?tag(0,'Сопоставлено'):statuses[gap]===null?dataBadge('unchecked'):tag(1,exchangeLabels[gap-1])
+    return `<tr><td>${esc(document)}</td><td>${events.map(e=>esc(e.event)).filter(Boolean).join(', ')||'—'}</td>${statuses.slice(1).map(n=>`<td>${n===null?'—':n+' / '+events.length}</td>`).join('')}<td>${result}</td></tr>`
+  }).join('')
+  dlg.classList.add('sources')
+  dlg.addEventListener('close',()=>dlg.classList.remove('sources'),{once:true})
+  dlg.innerHTML=`<div class="pad row"><div><h2>${preview?"Проверка сопоставления":"Сверка по сохранённому профилю"}</h2><p>Канал ${esc(all()[index].code)} · Тестовые строки JSON</p></div><button onclick="dlg.close()">Закрыть</button></div>
+  <div class=line><div class=checklist>${counts.map((n,i)=>'<div>'+exchangeStages[i].name+'<strong>'+(n===null?'—':fmt(n))+'</strong></div>').join('')}</div>
+  <p>Документ засчитывается на этапе, когда сопоставлены все его ожидаемые события.</p></div>
+  <div class=scroll><table><thead><tr><th>Документ</th><th>События</th><th>В очереди</th><th>Отправлено</th><th>Первый разрыв</th></tr></thead><tbody>${matrix||'<tr><td colspan=5>В примере нет ожидаемых документов</td></tr>'}</tbody></table></div>
+  <div class=line><p>Проверка ключей фиксирует отсутствие совпадений. Отклонения по срокам рассчитываются правилами контроля.</p>${notes.map(note=>'<p>'+esc(note)+'</p>').join('')}</div>`
+  dlg.showModal()
+  return true
+}
+function saveSources() {
+  captureSourceStage()
+  try { calculateCoverage(sourceProfile) }
+  catch(error) { $('#sourceMessage').textContent=error.message;return }
+  sourceProfiles[profileKey()]=structuredClone(sourceProfile)
+  try {
+    localStorage.amsSources=JSON.stringify(sourceProfiles)
+    home()
+    $('#coverageNotice').textContent='Канал '+all()[sourceRoute].code+' · Показатели пересчитаны.'
+    document.querySelector('#coverage tr[data-channel="'+sourceRoute+'"]')?.classList.add('updated-coverage')
+  } catch {
+    $('#sourceMessage').textContent='Браузер заблокировал сохранение. Профиль доступен до обновления страницы.'
+  }
+}
+function profileCoverageRow(route,index,{counts,issues,unknown}) {
+  const ratio=counts[2]===null||!counts[0]?null:100*counts[2]/counts[0]
+  const indicators=issues.flatMap((documents,i)=>documents.length?[tag(1,exchangeLabels[i]+' · '+documents.length)]:[])
+  if(unknown) indicators.push(dataBadge('unchecked',unknown))
+  if(!indicators.length) indicators.push(counts[0]?tag(0,'Все ключи совпали'):tag(3,'Нет ожидаемых документов'))
+  return `<tr data-channel="${index}" onclick="reconcile(${index})"><td>${title(route)}<small>Сохранённый профиль · JSON</small></td>
+    ${counts.map(value=>`<td class=right>${value===null?dataBadge('unchecked'):fmt(value)}</td>`).join('')}
+    <td class=ratio>${ratio===null?dataBadge('empty'):`<b>${ratio.toLocaleString('ru',{maximumFractionDigits:2})} %</b><div class=track><i style="width:${ratio}%"></i></div>`}</td>
+    <td><div class=actions>${indicators.join('')}</div></td><td><button type=button class=link aria-label="Сверка отправки ${esc(route.code)}">Сверка отправки ›</button></td></tr>`
+}
+home()
+</script><style>
+.data-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:650;line-height:1.35;white-space:nowrap}
+.data-badge-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-weight:750}
+.data-badge-empty{color:#405269;background:#eef2f6;border-color:#cdd7e2}
+.data-badge-unchecked{color:#284e82;background:#edf4ff;border-color:#bfd2ef}
+.data-badge-unavailable{color:#8b351f;background:#fff0eb;border-color:#e9bfb1}.updated-coverage{background:#e5f6f2}</style><script>
+const amosCandidateSnapshots=globalThis.amsResolverLocalSnapshot?.candidates??[]
+function showAmosSnapshot(period=0) {
+  nav(3)
+  const snapshot=amosCandidateSnapshots[period]
+  if(!snapshot) {
+    root.innerHTML='<div class="box pad"><h1>Проверка источников amos_ii</h1><p>Локальный диагностический срез отсутствует. Текущие данные доступны на главном экране работающего сервиса.</p></div>'
+    return
+  }
+  const sources=[
+    ['217','Наряды','WorkOrder.IssuedDate','Наряды в статусах 6/7 по части условий отбора','23.11.2026'],
+    ['219','Материалы','SparePartLog.TransDate','Строки списаний по условиям отбора из представления','24.11.2026'],
+    ['220','Трудозатраты','MaintenanceLog.DateDone','Строки трудозатрат до проверки зависимости от 217','24.11.2026']
+  ]
+  root.innerHTML=`<div class=row><div><h1>Проверка источников amos_ii</h1><p>SQL-срез от 27.12.2026 · mcp_readonly · агрегаты без идентификаторов документов</p></div>
+  <label>Период данных<select aria-label="Период данных" onchange="showAmosSnapshot(Number(this.value))">${amosCandidateSnapshots.map((s,i)=>`<option value="${i}" ${i===period?'selected':''}>${s.period}</option>`).join('')}</select></label></div>
+  <section class="box cover"><div class=pad><h2>Кандидаты из бизнес-таблиц</h2><p>Диагностические выборки из схемы amos. Ожидаемые документы для полной сверки требуют отдельного правила обязательности.</p></div>
+  <div class=scroll><table><thead><tr><th>Канал</th><th>Основание отбора</th><th class=right>Кандидаты</th><th class=right>Уникальные наряды</th><th>Макс. дата источника</th></tr></thead><tbody>
+  ${sources.map(([channel,name,field,rule,date],i)=>`<tr><td><span class=code>${channel}</span> <b>${name}</b></td><td>${rule}<small>${field}</small></td><td class=right>${fmt(snapshot.rows[i][0])}</td><td class=right>${fmt(snapshot.rows[i][1])}</td><td>${date}</td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section class="box cover"><div class=pad><h2>Доступность сверки обмена</h2><p>Одинаковые ограничения подтверждены для 217, 219 и 220.</p></div><div class=scroll><table><thead><tr><th>Показатель</th><th>Состояние</th><th>Что требуется</th></tr></thead><tbody>
+  <tr><td>Ожидалось</td><td>${dataBadge('unchecked')}</td><td>Проверка не выполнена. Нужен независимый перечень обязательств с ключами и временем события.</td></tr>
+  <tr><td>В очереди</td><td>${dataBadge('unavailable')}</td><td>Нет права SELECT для строк канала и web.Delivery по DeliveryID.</td></tr>
+  <tr><td>Отправлено</td><td>${dataBadge('unchecked')}</td><td>Результат попытки на шлюзе и ключ сопоставления</td></tr>
+  <tr><td>Полнота и расхождения</td><td>${dataBadge('empty')}</td><td>Недостаточно исходных значений для расчёта.</td></tr>
+  </tbody></table></div></section>`
+}
+</script><script>
+let pilotRequest
+const demoPackages = {
+  '217': [
+    {id:'ДЕМО-217-01',time:'27.12.2026 14:23:36',state:'Отправлен',tone:0,rows:4,errors:[]},
+    {id:'ДЕМО-217-02',time:'27.12.2026 14:20:17',state:'В очереди',tone:1,rows:2,errors:[]},
+    {id:'ДЕМО-217-03',time:'27.12.2026 14:12:32',state:'Ошибка обработки',tone:2,rows:2,
+      errors:[
+        {item:'ДЕМО-217-СТР-01',message:'Не заполнен идентификатор наряда.'},
+        {item:'ДЕМО-217-СТР-02',message:'Не заполнен код подразделения.'}
+      ]}
+  ],
+  '220': [
+    {id:'ДЕМО-220-01',time:'27.12.2026 14:16:41',state:'Ошибка обработки',tone:2,rows:3,
+      errors:[
+        {item:'ДЕМО-220-СТР-01',message:'В АС ТОиР не найден наряд, указанный в строке трудозатрат.'}
+      ]},
+    {id:'ДЕМО-220-02',time:'27.12.2026 14:14:08',state:'В очереди',tone:1,rows:6,errors:[]},
+    {id:'ДЕМО-220-03',time:'27.12.2026 14:08:59',state:'Отправлен',tone:0,rows:5,errors:[]}
+  ],
+  '219': [
+    {id:'ДЕМО-219-01',time:'27.12.2026 14:21:08',state:'Ошибка обработки',tone:2,rows:3,
+    errors:[
+      {item:'58341',message:'Отсутствует GUID номенклатуры.'},
+      {item:'58342',message:'Отсутствует GUID номенклатуры.'},
+      {item:'58360',message:'Отсутствует GUID номенклатуры.'}
+    ]},
+    {id:'ДЕМО-219-02',time:'27.12.2026 14:18:42',state:'В очереди',tone:1,rows:12,errors:[]},
+    {id:'ДЕМО-219-03',time:'27.12.2026 14:15:16',state:'Отправлен',tone:0,rows:5,errors:[]}
+  ]
+}
+function demoPackageList(route) {
+  const packets = demoPackages[route.code]
+  if (!packets) return ''
+  return `<section class=line aria-labelledby=demoPackageHeading>
+    <h3 id=demoPackageHeading>Демопакеты канала ${esc(route.code)}</h3>
+    <p>Учебные записи. Они не входят в показатели сохранённого среза и не зависят от выбранного периода.</p>
+    ${packets.map(packet=>`<details>
+      <summary>${esc(packet.id)} · ${esc(packet.time)} · ${tag(packet.tone,packet.state)}</summary>
+      <p>Строк в пакете: <b>${fmt(packet.rows)}</b></p>
+      ${packet.errors.length?`<div class=scroll><table aria-label="Ошибки пакета ${esc(packet.id)}">
+        <thead><tr><th>itemID</th><th>Ошибка</th></tr></thead>
+        <tbody>${packet.errors.map(error=>`<tr><td>${esc(error.item)}</td><td>${esc(error.message)}</td></tr>`).join('')}</tbody>
+      </table></div>`:'<p>В демопакете ошибки не зарегистрированы.</p>'}
+    </details>`).join('')}
+  </section>`
+}
+function packageSnapshot(route) {
+  const entry = journalRows.find(row => row[0] === route.source)
+  if (!entry) return '<p>По каналу нет данных в срезе журнала.</p>'
+  const [,packages,launched,completed,errors,early,last] = entry
+  const metrics = [['Пакеты',packages],['Launched',launched],['Completed',completed],
+    ['Пакеты с ошибкой',errors],['Ошибки получения пакета',early]]
+  return `<div class=checklist>${metrics.map(([label,value])=>`<div>${label}<strong>${fmt(value)}</strong></div>`).join('')}</div>
+    <p>Последний пакет: ${esc(last?.slice(0,19)??'—')}</p>`
+}
+function openPilot(index) {
+  const route=rows[index]
+  if (location.protocol==='file:') {
+    dlg.innerHTML=`<div class="pad row"><h2>Журнал пакетов · ${esc(route.code)}</h2><button onclick="dlg.close()">Закрыть</button></div>
+      <div class=line><p>Сохранённый срез · ${esc(route.name)}. В срезе доступны только сводные показатели канала.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
+    dlg.showModal()
+    return
+  }
+  dlg.classList.add('sources')
+  dlg.addEventListener('close',()=>{
+    pilotRequest?.abort()
+    dlg.classList.remove('sources')
+  },{once:true})
+  dlg.innerHTML=`<div class="pad row"><div><h2>Журнал пакетов · ${esc(route.code)}</h2><p>${esc(route.code)} · ${esc(route.name)} · amos_ii</p></div><button onclick="dlg.close()">Закрыть</button></div>
+    <div class="line row"><label>Период <select id=pilotPeriod><option value=latest>7 дней до последнего пакета включительно</option><option value=current>Последние 7 календарных дней</option></select></label><button id=pilotRefresh>Обновить</button></div>
+    <div id=pilotBody></div>`
+  $('#pilotPeriod').onchange=()=>loadPilot(route.code)
+  $('#pilotRefresh').onclick=()=>loadPilot(route.code)
+  dlg.showModal()
+  loadPilot(route.code)
+}
+async function loadPilot(code) {
+  pilotRequest?.abort()
+  const controller=new AbortController()
+  pilotRequest=controller
+  const body=$('#pilotBody')
+  const period=$('#pilotPeriod').value
+  body.innerHTML='<div class=line role=status>Читаем пакеты, строки и ошибки из amos_ii…</div>'
+  try {
+    const response=await fetch('/api/pilot/'+code+'?period='+period,{
+      cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])
+    })
+    if (!response.ok && !response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error('Список отдельных пакетов недоступен.')
+    }
+    const detail=await response.json()
+    if(controller.signal.aborted) return
+    if(!response.ok) throw new Error(detail.error||'Источник недоступен.')
+    renderPilot(body,detail)
+  } catch(error) {
+    if (controller.signal.aborted) return
+    const route = rows.find(row=>row.code===code)
+    body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показаны сводные показатели из журнала без фильтра по периоду.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
+  }
+}
+function pilotTable(label,columns,records) {
+  return `<details class=line><summary>${label} · ${records.length} в выборке</summary><div class=scroll><table>
+    <thead><tr>${columns.map(c=>'<th>'+c+'</th>').join('')}</tr></thead>
+    <tbody>${records.map(record=>'<tr>'+record.map(value=>'<td>'+esc(value??'—')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+columns.length+'">Записей в этом периоде нет</td></tr>'}</tbody>
+    </table></div></details>`
+}
+function renderPilot(body, detail) {
+  const t=detail.totals
+  const cards=[['Ожидалось',detail.expected],['Пакеты в журнале',t.packages],['Строки в пакетах',t.channelRows],['Отправлено',detail.sent]]
+  const diagnostics=[
+    ['Подготовлено к отправке · Launched',t.launched],['Обработан ответ · Completed',t.completed],
+    ['Пакеты без Launched',t.withoutLaunch],['Есть Launched, нет Completed',t.launchedWithoutCompletion],
+    ['Пакеты без строк этого канала',t.packagesWithoutRows],['Пакеты с ошибкой',t.packageErrors],
+    ['Строки с ошибкой',t.rowErrors],['Ошибки получения пакета · DeliveryWeAreGo',t.earlyErrors]
+  ]
+  const packages=detail.packages.map(p=>[p.delivery,p.created,p.rowsInPackage,p.launched?'Есть':'—',p.completed?'Есть':'—',
+    [!p.rowsInPackage&&'Нет строк',!p.launched&&'Нет Launched',!p.completed&&'Нет Completed',p.hasError&&'Есть ошибка'].filter(Boolean).join(' · ')||'—'])
+  body.innerHTML=`<div class=line><p>Период по дате создания пакета ${esc(detail.from)} – ${esc(detail.to)} включительно (время БД). SQL-опрос ${esc(new Date(detail.capturedAt).toLocaleString('ru'))}.</p>
+    <div class=checklist>${cards.map(([name,value])=>`<div>${name}<strong>${value===null?dataBadge('unchecked'):fmt(value)}</strong></div>`).join('')}</div>
+    <p>Ожидалось — нужен согласованный перечень обязательств. Отправлено — нужен результат исходящей попытки. Полнота отправки пока не рассчитывается.</p></div>
+    <div class=line><h3>Технические отметки и расхождения</h3><div class=checklist style="margin-top:10px">${diagnostics.map(([name,value])=>`<div>${name}<strong>${fmt(value)}</strong></div>`).join('')}</div>
+    <p>Показатели могут пересекаться. Ошибки получения пакета учитываются отдельно по времени записи в журнале.</p></div>
+    ${pilotTable('Пакеты · расхождения в начале',['DeliveryID','Создан','Строк','Launched','Completed','Диагностика'],packages)}
+    ${pilotTable('Зарегистрированные строки',['DeliveryID','entityID','itemID','Наряд','Пакет создан','Ошибка строки'],detail.rows.map(r=>[r.delivery,r.entity,r.item,r.workOrder,r.created,r.hasError?'Есть':'—']))}
+    ${pilotTable('Ошибки получения пакета',['WeAreGoID','Время'],detail.early.map(r=>[r.observation,r.created]))}
+    <div class=line><small>В каждом списке до 40 записей. Счётчики относятся ко всему выбранному периоду.</small></div>`
+}
+</script></html>
