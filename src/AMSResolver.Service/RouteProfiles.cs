@@ -1,0 +1,98 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace AMSResolver.Service;
+
+public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
+public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
+    RouteKeys Keys, string Sql);
+public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
+
+public sealed partial class RouteProfiles(string directory)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+
+    private readonly object gate = new();
+    private RouteCatalog current = new(new Dictionary<string, RouteProfile>(), null);
+
+    public RouteCatalog Read()
+    {
+        lock (gate)
+        {
+            try
+            {
+                var json = File.ReadAllText(Path.Combine(directory, "routes.json"));
+                var entries = JsonSerializer.Deserialize<RouteEntry[]>(json, JsonOptions)
+                    ?? throw new InvalidDataException("Список профилей отсутствует.");
+                var next = new Dictionary<string, RouteProfile>(StringComparer.OrdinalIgnoreCase);
+                var sqlFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in entries)
+                {
+                    if (entry is null || !RouteCode().IsMatch(entry.Code ?? "") ||
+                        string.IsNullOrWhiteSpace(entry.ChannelId) || entry.ChannelId.Length > 100 ||
+                        string.IsNullOrWhiteSpace(entry.Name) || entry.Keys is null ||
+                        !SqlFileName().IsMatch(entry.QueryFile ?? "") ||
+                        entry.ErrorElement?.Length > 100)
+                        throw new InvalidDataException("Некорректные поля профиля маршрута.");
+
+                    Quote(entry.Keys.Order);
+                    Quote(entry.Keys.Event);
+                    Quote(entry.Keys.Item);
+                    if (entry.Keys.Package is not null)
+                        Quote(entry.Keys.Package);
+
+                    if (!sqlFiles.TryGetValue(entry.QueryFile!, out var sql))
+                    {
+                        sql = File.ReadAllText(Path.Combine(directory, entry.QueryFile!));
+                        sqlFiles.Add(entry.QueryFile!, sql);
+                    }
+                    if (string.IsNullOrWhiteSpace(sql))
+                        throw new InvalidDataException("SQL-файл профиля пуст.");
+
+                    var expanded = Placeholder().Replace(sql, match => match.Groups[1].Value switch
+                    {
+                        "rowsTable" => $"{Quote(entry.RowsSchema)}.{Quote(entry.RowsTable)}",
+                        "packageKey" => Quote(entry.Keys.Package),
+                        "orderKey" => Quote(entry.Keys.Order),
+                        "eventKey" => Quote(entry.Keys.Event),
+                        "itemKey" => Quote(entry.Keys.Item),
+                        _ => throw new InvalidDataException("Неизвестный параметр в SQL-шаблоне.")
+                    });
+                    if (expanded.Contains("{{", StringComparison.Ordinal))
+                        throw new InvalidDataException("Некорректный параметр в SQL-шаблоне.");
+
+                    if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
+                        entry.ErrorElement, entry.Keys, expanded)))
+                        throw new InvalidDataException("Код маршрута указан дважды.");
+                }
+                current = new(next, null);
+            }
+            catch (Exception error) when (error is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+            {
+                current = current with { Error = error is InvalidDataException ? error.Message :
+                    "Файл профилей или SQL-шаблон не удалось прочитать. Используются последние доступные профили." };
+            }
+            return current;
+        }
+    }
+
+    private static string Quote(string? value) =>
+        Identifier().IsMatch(value ?? "") ? $"[{value}]" :
+            throw new InvalidDataException("Некорректный SQL-идентификатор в профиле маршрута.");
+
+    private sealed record RouteEntry(string? Code, string? ChannelId, string? Name, string? QueryFile,
+        string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys);
+
+    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,29}\z")]
+    private static partial Regex RouteCode();
+    [GeneratedRegex(@"\A[a-zA-Z0-9_-]+\.sql\z", RegexOptions.IgnoreCase)]
+    private static partial Regex SqlFileName();
+    [GeneratedRegex(@"\A[a-zA-Z0-9_][a-zA-Z0-9_-]{0,127}\z")]
+    private static partial Regex Identifier();
+    [GeneratedRegex(@"\{\{([a-zA-Z]+)\}\}")]
+    private static partial Regex Placeholder();
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "code": "217",
+    "channelId": "217_WORKORDER-TOIR-GDP",
+    "name": "Наряды",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "217_WORKORDER-TOIR-GDP",
+    "errorElement": "WORKORDER_TOIR_GDP",
+    "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
+  },
+  {
+    "code": "219",
+    "channelId": "219_TMCUSED-TOIR-GDP",
+    "name": "Материалы",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "219_TMCUSED-TOIR-GDP",
+    "errorElement": "TMCUSED_TOIR_GDP",
+    "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
+  },
+  {
+    "code": "220",
+    "channelId": "220_LOGDISCIPLINE-TOIR-GDP",
+    "name": "Трудозатраты",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "220_LOGDISCIPLINE-TOIR-GDP",
+    "errorElement": "LOGDISCIPLINE_TOIR_GDP",
+    "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
+  }
+]

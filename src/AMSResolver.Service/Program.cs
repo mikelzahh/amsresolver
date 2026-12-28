@@ -21,6 +21,9 @@ var sql = new SqlConnectionStringBuilder(connectionString)
 };
 builder.Services.AddSingleton(new SqlMonitorSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlPilotSource(sql.ConnectionString));
+var profileDirectory = builder.Configuration["RouteProfiles:Directory"];
+builder.Services.AddSingleton(new RouteProfiles(
+    Path.GetFullPath(profileDirectory ?? "Routes", AppContext.BaseDirectory)));
 builder.Services.AddSingleton<MonitorState>();
 builder.Services.AddHostedService<MonitorWorker>();
 
@@ -42,20 +45,32 @@ app.MapGet("/api/channels", (MonitorState state, IOptions<MonitoringOptions> opt
     var result = state.Read();
     return Results.Json(new { result.Snapshot, result.LastAttempt, result.ConsecutiveFailures, result.Error, options.Value.PollSeconds }, statusCode: result.Snapshot is null ? 503 : 200);
 });
-app.MapGet("/api/pilot/{code}", async (string code, string? period, SqlPilotSource source,
+app.MapGet("/api/pilot/{code}", async (string code, string? period, SqlPilotSource source, RouteProfiles profiles,
     IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     period ??= "latest";
-    if (!SqlPilotSource.Supports(code) || period is not ("latest" or "current"))
+    if (period is not ("latest" or "current"))
         return Results.NotFound();
+    var catalog = profiles.Read();
+    if (!catalog.Routes.TryGetValue(code, out var profile))
+        return catalog.Error is not null && catalog.Routes.Count == 0
+            ? Results.Json(new { error = catalog.Error }, statusCode: 503)
+            : Results.NotFound();
     try
     {
-        return Results.Ok(await source.ReadAsync(code, period, options.Value.QueryTimeoutSeconds, token));
+        return Results.Ok(await source.ReadAsync(profile, period, options.Value.QueryTimeoutSeconds, token));
     }
     catch (SqlException error)
     {
         return Results.Json(new { error = $"Ошибка SQL Server ({error.Number})." }, statusCode: 503);
     }
+});
+app.MapGet("/api/routes", (RouteProfiles profiles, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var catalog = profiles.Read();
+    return Results.Ok(new { routes = catalog.Routes.Values.Select(route =>
+        new { route.Code, route.ChannelId, route.Name, route.Keys }), catalog.Error });
 });
 app.Run();

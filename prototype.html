@@ -312,12 +312,58 @@ if(n===4){if(idx<0)saved.push(d);else saved[idx-3]=d;persist();home()}else{step=
 </style>
 <script>
 let journalRows=globalThis.amsResolverLocalSnapshot?.journalRows??[]
+const channelKey=value=>value.trim().replaceAll('-','_').toUpperCase()
+let routeCatalog={routes:[],error:null,legacy:location.protocol==='file:'}
+function availableRoutes() {
+  return routeCatalog.legacy
+    ? rows.map(route=>({code:route.code,channelId:route.source,name:route.name}))
+    : routeCatalog.routes
+}
+async function refreshRouteCatalog() {
+  let next
+  try {
+    const response=await fetch('/api/routes',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+    if(response.status===404 && (await fetch('/api/journal',{cache:'no-store',signal:AbortSignal.timeout(5000)})).ok) next={routes:[],error:null,legacy:true}
+    else {
+      if(!response.ok) throw new Error('HTTP')
+      const data=await response.json()
+      if(!Array.isArray(data.routes)) throw new Error('Invalid route list')
+      next={routes:data.routes,error:data.error||null,legacy:false}
+    }
+  } catch {
+    next={...routeCatalog,error:'Каталог профилей недоступен. Сохранены последние доступные профили.'}
+  }
+  const changed=JSON.stringify(next)!==JSON.stringify(routeCatalog)
+  routeCatalog=next
+  return changed
+}
+function routeDetailButton(route) {
+  return `<button type="button" class="link" data-detail-route="${esc(route.code)}" aria-label="Журнал пакетов ${esc(route.channelId)}${route.code===route.channelId?'':' · '+esc(route.name)}">Журнал пакетов ›</button>`
+}
+root.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-detail-route]')
+  if (!button) return
+  const route=availableRoutes().find(profile=>profile.code===button.dataset.detailRoute)
+  if (route) openPilot(route)
+})
+function renderDetachedRoutes(query,filteredOut) {
+  const panel=$('#detachedRoutes')
+  const known=new Set(journalRows.map(row=>channelKey(row[0])))
+  const detached=filteredOut?[]:availableRoutes().filter(route=>!known.has(channelKey(route.channelId)) &&
+    [route.channelId,route.code,route.name].some(value=>value.toLowerCase().includes(query)))
+  panel.hidden=!detached.length
+  panel.innerHTML=detached.length?`<h3>Профили вне текущего каталога каналов</h3>${detached.map(route=>
+    `<div class="row"><span><b>${esc(route.name)}</b> · ${esc(route.channelId)}</span>${routeDetailButton(route)}</div>`).join('')}`:''
+  const warning=$('#routeCatalogStatus')
+  warning.hidden=!routeCatalog.error
+  warning.textContent=routeCatalog.error||''
+}
 function journalPanel() {
   const sums=[1,4,5].map(column=>journalRows.reduce((n,row)=>n+row[column],0))
-  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p></div></div>
+  return `<section class="box journal" id=journal><div class="row pad"><div><h2>Каталог каналов и журнал пакетов</h2><p id=journalLiveStatus role=status>${esc(journalStatusText())}</p><p id=routeCatalogStatus class=err role=status hidden></p></div></div>
     <div class=metrics id=journalMetrics>${[['Каналы',journalRows.length],['Отключены в настройках',journalRows.filter(row=>row[8]).length],['Без пакетов',journalRows.filter(row=>!row[1]).length],['Пакеты',sums[0]],['Пакеты с ошибкой',sums[1]],['Ошибки получения пакета',sums[2]]].map(([label,n])=>`<div class=metric><span>${label}</span><b>${fmt(journalRows.length||journalLive.snapshot?n:null)}</b></div>`).join('')}</div>
     <div class="line actions journal-toolbar" role="group" aria-label="Фильтры каталога"><input type=search aria-label="Поиск по журналу" id=journalSearch placeholder="Код или имя канала" oninput="renderJournalRows()"><label><input type=checkbox id=onlyJournalErrors onchange="renderJournalRows()"> Только с ошибками</label><select aria-label="Состояние каталога" id=journalState onchange="renderJournalRows()"><option value="">Все каналы</option><option value="disabled">Отключённые</option><option value="empty">Без пакетов</option></select></div>
-    <div class=scroll tabindex=0 aria-label="Журнал каналов"><table><thead><tr><th>Канал</th><th>Направление и настройка</th><th class=right>Пакеты</th><th class=right>Launched</th><th class=right>Completed</th><th class=right>Пакеты с ошибкой</th><th class=right>Ошибки получения пакета</th><th>Последний пакет</th><th>Журнал пакетов</th></tr></thead><tbody id=journalBody></tbody></table></div>
+    <div class=scroll tabindex=0 aria-label="Журнал каналов"><table><thead><tr><th>Канал</th><th>Направление и настройка</th><th class=right>Пакеты</th><th class=right>Launched</th><th class=right>Completed</th><th class=right>Пакеты с ошибкой</th><th class=right>Ошибки получения пакета</th><th>Последний пакет</th><th>Журнал пакетов</th></tr></thead><tbody id=journalBody></tbody></table></div><div class=line id=detachedRoutes hidden></div>
     </section>`
 }
 let journalLive={snapshot:null,error:null,pollSeconds:null}
@@ -362,18 +408,22 @@ async function readJournalApi() {
 }
 async function refreshLiveJournal() {
   const previous=journalLive.snapshot?.capturedAt
+  const routeUpdate=refreshRouteCatalog()
+  let snapshotChanged=false
   try {
     const latest=await readJournalApi()
     journalLive={...latest,snapshot:latest.snapshot||journalLive.snapshot,error:latest.error||(!latest.snapshot&&journalLive.snapshot?"Ожидается новый опрос SQL.":null)}
     if(latest.snapshot && latest.snapshot.capturedAt!==previous) {
       journalRows=latest.snapshot.rows
-      if($('#journalBody')) {
-        updateJournalMetrics()
-        renderJournalRows()
-      }
+      snapshotChanged=true
     }
   } catch {
     journalLive.error='Локальный сервис недоступен.'
+  }
+  const profilesChanged=await routeUpdate
+  if($('#journalBody')&&(snapshotChanged||profilesChanged)) {
+    if(snapshotChanged) updateJournalMetrics()
+    renderJournalRows()
   }
   if($('#journalLiveStatus')) $('#journalLiveStatus').textContent=journalStatusText()
   const status=$('#barPollStatus')
@@ -393,11 +443,15 @@ function renderJournalRows() {
     && (!onlyErrors || row[4] || row[5])
     && (catalogFilter!=='disabled' || row[8])
     && (catalogFilter!=='empty' || row[1]===0))
+  const focusedCode=document.activeElement?.dataset.detailRoute
   $('#journalBody').innerHTML=filtered.map(([channel,packages,launched,completed,errors,early,last,direction,disabled,directionSource,inCatalog,hasFilter,conflicting])=>{
-    const routeIndex=rows.findIndex(route=>route.source===channel)
-    const details=routeIndex<0?'—':`<button class=link onclick="openPilot(${routeIndex})" aria-label="Журнал пакетов ${esc(channel)}">Журнал пакетов ›</button>`
+    const details=availableRoutes().filter(route=>channelKey(route.channelId)===channelKey(channel))
+      .map(routeDetailButton).join(' ')||'—'
     return `<tr><td><span class=id>${esc(channel)}</span>${!inCatalog?`<small>${hasFilter?"Из ChannelFilter":"Из журнала"}</small>`:""}${packages===0?"<small>Без пакетов</small>":""}</td><td><b title="${esc(directionSource)}">${esc(direction)}</b><small>${disabled?tag(3,"Отключён"):conflicting?tag(1,"Конфликт настроек"):hasFilter?"Без признака отключения":"Без отдельного ограничения"}</small></td>${[packages,launched,completed,errors,early].map((n,i)=>`<td class="right ${i>=3&&n?'err':''}">${fmt(n)}</td>`).join('')}<td>${esc(last?.slice(0,19)??'—')}</td><td>${details}</td></tr>`
   }).join('')||'<tr><td colspan=9>'+(journalLive.snapshot||journalRows.length?'Каналы не найдены':'Данные каталога пока недоступны')+'</td></tr>'
+  renderDetachedRoutes(query,onlyErrors||Boolean(catalogFilter))
+  if(focusedCode) [...root.querySelectorAll('button[data-detail-route]')]
+    .find(button=>button.dataset.detailRoute===focusedCode)?.focus()
 }
 </script>
 <script>
@@ -634,7 +688,7 @@ const demoPackages = {
 }
 function demoPackageList(route) {
   const packets = demoPackages[route.code]
-  if (!packets) return ''
+  if (!Array.isArray(packets)) return ''
   return `<section class=line aria-labelledby=demoPackageHeading>
     <h3 id=demoPackageHeading>Демопакеты канала ${esc(route.code)}</h3>
 
@@ -733,7 +787,7 @@ function filterDemoPackages(control) {
   section.querySelector('#demoPackageEmpty').hidden = shown !== 0 || Boolean(rangeMessage)
 }
 function packageSnapshot(route) {
-  const entry = journalRows.find(row => row[0] === route.source)
+  const entry = journalRows.find(row => channelKey(row[0]) === channelKey(route.channelId))
   if (!entry) return '<p>По каналу нет данных в срезе журнала.</p>'
   const [,packages,launched,completed,errors,early,last] = entry
   const metrics = [['Пакеты',packages],['Launched',launched],['Completed',completed],
@@ -741,8 +795,7 @@ function packageSnapshot(route) {
   return `<div class=checklist>${metrics.map(([label,value])=>`<div>${label}<strong>${fmt(value)}</strong></div>`).join('')}</div>
     <p>Последний пакет: ${esc(last?.slice(0,19)??'—')}</p>`
 }
-function openPilot(index) {
-  const route=rows[index]
+function openPilot(route) {
   if (location.protocol==='file:') {
     dlg.innerHTML=`<div class="pad row"><h2>Журнал пакетов · ${esc(route.code)}</h2><button onclick="dlg.close()">Закрыть</button></div>
       <div class=line><p>Сохранённый срез · ${esc(route.name)}. В срезе доступны только сводные показатели канала.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
@@ -757,12 +810,12 @@ function openPilot(index) {
   dlg.innerHTML=`<div class="pad row"><div><h2>Журнал пакетов · ${esc(route.code)}</h2><p>${esc(route.code)} · ${esc(route.name)} · amos_ii</p></div><button onclick="dlg.close()">Закрыть</button></div>
     <div class="line row"><label>Период <select id=pilotPeriod><option value=latest>7 дней до последнего пакета включительно</option><option value=current>Последние 7 календарных дней</option></select></label><button id=pilotRefresh>Обновить</button></div>
     <div id=pilotBody></div>`
-  $('#pilotPeriod').onchange=()=>loadPilot(route.code)
-  $('#pilotRefresh').onclick=()=>loadPilot(route.code)
+  $('#pilotPeriod').onchange=()=>loadPilot(route)
+  $('#pilotRefresh').onclick=()=>loadPilot(route)
   dlg.showModal()
-  loadPilot(route.code)
+  loadPilot(route)
 }
-async function loadPilot(code) {
+async function loadPilot(route) {
   pilotRequest?.abort()
   const controller=new AbortController()
   pilotRequest=controller
@@ -770,7 +823,7 @@ async function loadPilot(code) {
   const period=$('#pilotPeriod').value
   body.innerHTML='<div class=line role=status>Читаем пакеты, строки и ошибки из amos_ii…</div>'
   try {
-    const response=await fetch('/api/pilot/'+code+'?period='+period,{
+    const response=await fetch('/api/pilot/'+encodeURIComponent(route.code)+'?period='+period,{
       cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])
     })
     if (!response.ok && !response.headers.get('content-type')?.includes('application/json')) {
@@ -782,7 +835,6 @@ async function loadPilot(code) {
     renderPilot(body,detail)
   } catch(error) {
     if (controller.signal.aborted) return
-    const route = rows.find(row=>row.code===code)
     body.innerHTML=`<div class=line><p role=status>${esc(error.message)} Показана сводка за всё время.</p>${packageSnapshot(route)}</div>${demoPackageList(route)}`
   }
 }
