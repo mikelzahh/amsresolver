@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
 namespace AMSResolver.Service;
@@ -15,6 +16,7 @@ public sealed record PilotError(string Observation, DateTime Created);
 public sealed record OverdueQueueKey(string DeliveryId, string? EntityId, string? ItemId, string? WorkOrderId);
 public sealed record OverdueQueue(int ThresholdMinutes, long Count, long? OldestAgeSeconds,
     IReadOnlyList<OverdueQueueKey> Keys);
+public sealed record RunObservation(string Id, bool Completed, long AgeSeconds);
 public sealed record PilotDetail(string Channel, DateOnly From, DateOnly To, string Period,
     DateTime? LatestPackage, PilotTotals Totals, IReadOnlyList<PilotPackage> Packages,
     IReadOnlyList<PilotRow> Rows, IReadOnlyList<PilotError> Early, DateTimeOffset CapturedAt)
@@ -109,6 +111,29 @@ public sealed class SqlPilotSource(string connectionString)
             throw new InvalidOperationException("M06 requires a stage, error code and document key.");
         var detail = $"Этап: {stage}; код: {code}; ключ: {documentKey}.";
         return detail.Length <= 400 ? detail : detail[..400];
+    }
+
+    public async Task<IReadOnlyList<RunObservation>> ReadRunsAsync(RouteProfile route,
+        IReadOnlyList<string> openRunIds, int queryTimeout, CancellationToken token)
+    {
+        var check = route.RunCheck ?? throw new InvalidOperationException("M05 is not configured for this route.");
+        await using var connection = new SqlConnection(connectionString);
+        await SqlSourceConnection.OpenAsync(connection, token);
+        await using var command = new SqlCommand(check.Sql, connection) { CommandTimeout = queryTimeout };
+        command.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
+        command.Parameters.Add("@thresholdMinutes", SqlDbType.Int).Value = check.ThresholdMinutes;
+        command.Parameters.Add("@openRunIds", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(openRunIds);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        var runs = new List<RunObservation>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (await reader.ReadAsync(token))
+        {
+            var id = ReadKey(reader, 0);
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 100 || !seen.Add(id))
+                throw new InvalidOperationException("M05 requires a unique run identifier of at most 100 characters.");
+            runs.Add(new(id, reader.GetBoolean(1), reader.GetInt64(2)));
+        }
+        return runs;
     }
 
     private static async Task<OverdueQueue> ReadQueueAsync(SqlConnection connection, RouteProfile route,

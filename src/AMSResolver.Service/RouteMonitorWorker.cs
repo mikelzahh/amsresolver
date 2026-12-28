@@ -18,6 +18,23 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
                     continue;
 
                 var code = route.Code.ToUpperInvariant();
+                if (route.RunCheck is { } runCheck && history.Configured)
+                {
+                    var prefix = $"run/{code}/";
+                    await ObserveAsync($"run/{code}", "M05", async () =>
+                    {
+                        var open = await history.OpenRunIdsAsync(prefix, stoppingToken);
+                        return await source.ReadRunsAsync(route, open, settings.QueryTimeoutSeconds, stoppingToken);
+                    }, async runs =>
+                    {
+                        foreach (var run in runs)
+                        {
+                            var detail = run.Completed ? $"Запуск {run.Id} завершён; длительность: {run.AgeSeconds} с."
+                                : $"Запуск {run.Id} не завершён; длительность: {run.AgeSeconds} с; порог: {runCheck.ThresholdMinutes} мин.";
+                            await history.RecordAsync(new(prefix + run.Id, "M05", run.Completed, detail), stoppingToken);
+                        }
+                    }, stoppingToken);
+                }
                 if (route.QueueCheck is not null)
                     await ObserveAsync($"queue/{code}", "M07", async () =>
                     {
@@ -34,12 +51,17 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
         }
     }
 
-    private async Task ObserveAsync(string key, string rule, Func<Task<string?>> read, CancellationToken token)
+    private Task ObserveAsync(string key, string rule, Func<Task<string?>> read, CancellationToken token) =>
+        ObserveAsync(key, rule, read,
+            failure => history.RecordAsync(new(key, rule, failure is null, failure), token), token);
+
+    private async Task ObserveAsync<T>(string key, string rule, Func<Task<T>> read,
+        Func<T, Task> record, CancellationToken token)
     {
-        string? failure;
+        T result;
         try
         {
-            failure = await read();
+            result = await read();
         }
         catch (SourceConnectionException error)
         {
@@ -56,6 +78,6 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
         }
 
         await history.RecordAsync(new($"{key}/check", "M09", true), token);
-        await history.RecordAsync(new(key, rule, failure is null, failure), token);
+        await record(result);
     }
 }

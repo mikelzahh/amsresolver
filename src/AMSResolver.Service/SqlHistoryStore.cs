@@ -13,6 +13,21 @@ public sealed class SqlHistoryStore(string? connectionString, ILogger<SqlHistory
 {
     private string? lastWriteError;
     public bool Configured => connectionString is not null;
+    public async Task<IReadOnlyList<string>> OpenRunIdsAsync(string prefix, CancellationToken token)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(token);
+        await using var command = new SqlCommand("""
+            SELECT CheckKey FROM dbo.Incident
+            WHERE [Rule]='M05' AND ResolvedAt IS NULL AND LEFT(CheckKey, LEN(@prefix))=@prefix
+            """, connection) { CommandTimeout = 5 };
+        command.Parameters.Add("@prefix", SqlDbType.NVarChar, 160).Value = prefix;
+        await using var reader = await command.ExecuteReaderAsync(token);
+        var ids = new List<string>();
+        while (await reader.ReadAsync(token))
+            ids.Add(reader.GetString(0)[prefix.Length..]);
+        return ids;
+    }
     public string? LastWriteError => Volatile.Read(ref lastWriteError);
 
     public async Task RecordAsync(HistoryCheck check, CancellationToken token)
