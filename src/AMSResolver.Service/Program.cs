@@ -50,8 +50,12 @@ builder.Services.AddSingleton<MonitorState>();
 builder.Services.AddSingleton<DatagramServiceState>();
 var datagramServiceName = builder.Configuration["Datagram:WindowsServiceName"]?.Trim();
 var datagramPollSeconds = builder.Configuration.GetValue("Datagram:PollSeconds", 30);
+var activityTimeoutSeconds = builder.Configuration.GetValue("Datagram:ActivityTimeoutSeconds", 0);
 if (datagramServiceName?.Length > 80 || datagramPollSeconds is < 5 or > 3600)
     throw new InvalidOperationException("Invalid Datagram service name or poll interval.");
+if (activityTimeoutSeconds != 0 && (string.IsNullOrEmpty(datagramServiceName) ||
+    activityTimeoutSeconds <= datagramPollSeconds || activityTimeoutSeconds > 86400))
+    throw new InvalidOperationException("M03 requires a Windows service name and a timeout longer than the poll interval, up to 86400 seconds.");
 if (!historyReadOnly)
 {
     builder.Services.AddHostedService<MonitorWorker>();
@@ -59,7 +63,8 @@ if (!historyReadOnly)
     if (!string.IsNullOrEmpty(datagramServiceName))
         builder.Services.AddHostedService(services => new DatagramServiceWorker(datagramServiceName,
             datagramPollSeconds, services.GetRequiredService<DatagramServiceState>(),
-            services.GetRequiredService<SqlHistoryStore>(), services.GetRequiredService<ILogger<DatagramServiceWorker>>()));
+            services.GetRequiredService<SqlHistoryStore>(), services.GetRequiredService<ILogger<DatagramServiceWorker>>(),
+            activityTimeoutSeconds));
 }
 
 var testNotifications = builder.Configuration.GetSection("TestNotifications");

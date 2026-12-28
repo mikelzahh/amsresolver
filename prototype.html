@@ -968,7 +968,7 @@ function showHistory(kind) {
   root.innerHTML=`<div class="row"><div><h1>${title}</h1><p>Последние 200 записей из хранилища истории. Время в UTC.</p></div><button id="historyReload" type="button">Обновить</button></div>
     <section class="box" aria-label="${title}">
       <div class="line actions" role="group" aria-label="Фильтры истории">
-        <label>Правило <select id="historyRule"><option value="">Все правила</option><option>M01</option><option>M02</option><option>M04</option><option>M05</option><option>M06</option><option>M07</option><option>M09</option></select></label>
+        <label>Правило <select id="historyRule"><option value="">Все правила</option><option>M01</option><option>M02</option><option>M03</option><option>M04</option><option>M05</option><option>M06</option><option>M07</option><option>M09</option></select></label>
         <label>Состояние <select id="historyOutcome"><option value="">Все состояния</option>${polls?'<option value="good">Успешно</option><option value="bad">Ошибка</option>':'<option value="open">Открыт</option><option value="closed">Закрыт</option>'}</select></label>
         <span id="historyCount" class="muted" role="status"></span>
       </div>

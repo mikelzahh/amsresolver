@@ -15,11 +15,13 @@ public sealed class DatagramServiceState
 }
 
 public sealed class DatagramServiceWorker(string serviceName, int intervalSeconds, DatagramServiceState state,
-    SqlHistoryStore history, ILogger<DatagramServiceWorker> logger) : BackgroundService
+    SqlHistoryStore history, ILogger<DatagramServiceWorker> logger, int activityTimeoutSeconds = 0) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
+        var activity = activityTimeoutSeconds > 0
+            ? new DatagramActivity(TimeSpan.FromSeconds(activityTimeoutSeconds), TimeProvider.System) : null;
         while (!stoppingToken.IsCancellationRequested)
         {
             var result = Observe();
@@ -29,6 +31,15 @@ public sealed class DatagramServiceWorker(string serviceName, int intervalSecond
                 var stopped = result.State == "stopped";
                 await history.RecordAsync(new($"datagram-service/{serviceName.ToUpperInvariant()}",
                     "M02", !stopped, stopped ? "Windows-служба Datagram остановлена." : null), stoppingToken);
+            }
+
+            if (activity is not null && OperatingSystem.IsWindows())
+            {
+                var running = result.State == "running";
+                var marker = running ? new DatagramSnapshot(@"Global\Datagram_Snapshot").ReadMarker() : null;
+                if (activity.Observe(running, marker) is { } active)
+                    await history.RecordAsync(new($"datagram-activity/{serviceName.ToUpperInvariant()}",
+                        "M03", active, active ? null : "Метка 000 Datagram_Snapshot перестала обновляться."), stoppingToken);
             }
 
             try { await Task.Delay(TimeSpan.FromSeconds(intervalSeconds), stoppingToken); }
