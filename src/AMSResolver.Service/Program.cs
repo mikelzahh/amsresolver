@@ -61,12 +61,17 @@ if (!historyReadOnly)
             services.GetRequiredService<SqlHistoryStore>(), services.GetRequiredService<ILogger<DatagramServiceWorker>>()));
 }
 
-var testWebhook = builder.Configuration["TestNotifications:Webhook"];
-if (!string.IsNullOrWhiteSpace(testWebhook))
+var testNotifications = builder.Configuration.GetSection("TestNotifications");
+var testDestinations = testNotifications.GetSection("Destinations").GetChildren().ToList();
+if (!string.IsNullOrWhiteSpace(testNotifications["Webhook"]))
+    testDestinations.Add(testNotifications);
+var queueDirectories = new HashSet<string>(OperatingSystem.IsWindows()
+    ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+foreach (var destination in testDestinations)
 {
-    var checkKey = builder.Configuration["TestNotifications:CheckKey"];
-    var queueDirectory = builder.Configuration["TestNotifications:QueueDirectory"];
-    if (!Uri.TryCreate(testWebhook, UriKind.Absolute, out var webhook) ||
+    var checkKey = destination["CheckKey"];
+    var queueDirectory = destination["QueueDirectory"];
+    if (!Uri.TryCreate(destination["Webhook"], UriKind.Absolute, out var webhook) ||
         webhook.Scheme != Uri.UriSchemeHttp || !webhook.IsLoopback ||
         string.IsNullOrWhiteSpace(checkKey) || checkKey.Length > 160 ||
         string.IsNullOrWhiteSpace(queueDirectory) || !Path.IsPathFullyQualified(queueDirectory) ||
@@ -74,7 +79,10 @@ if (!string.IsNullOrWhiteSpace(testWebhook))
         !string.Equals(new SqlConnectionStringBuilder(historyConnection).InitialCatalog,
             "amos_test1", StringComparison.OrdinalIgnoreCase))
         throw new InvalidOperationException("TestNotifications requires a loopback HTTP webhook, a check key, an absolute queue directory and amos_test1 history.");
-    builder.Services.AddHostedService(services => new TestNotificationWorker(
+    queueDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(queueDirectory));
+    if (!queueDirectories.Add(queueDirectory))
+        throw new InvalidOperationException("Each test notification destination requires its own queue directory.");
+    builder.Services.AddSingleton<IHostedService>(services => new TestNotificationWorker(
         services.GetRequiredService<SqlHistoryStore>(), webhook, checkKey, queueDirectory,
         services.GetRequiredService<ILogger<TestNotificationWorker>>()));
 }

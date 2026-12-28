@@ -111,7 +111,20 @@ internal sealed class TestNotificationWorker(
             JsonSerializer.Serialize(file, queue);
             file.Flush(flushToDisk: true);
         }
-        File.Move(temporary, path, overwrite: true);
+        for (var retries = 0; ; retries++)
+        {
+            try
+            {
+                File.Move(temporary, path, overwrite: true);
+                break;
+            }
+            catch (Exception error) when (OperatingSystem.IsWindows() && retries < 5 &&
+                error is IOException or UnauthorizedAccessException)
+            {
+                // A concurrent audit reader can temporarily prevent replacement on Windows.
+                Thread.Sleep(40);
+            }
+        }
     }
 
     private sealed record QueueState(string Webhook, string CheckKey, Dictionary<string, QueueEntry> Events);
