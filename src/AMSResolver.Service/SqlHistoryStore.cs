@@ -58,8 +58,8 @@ public sealed class SqlHistoryStore(string? connectionString, ILogger<SqlHistory
 
     public Task<IReadOnlyList<IncidentLog>> TestNotificationIncidentsAsync(string key, CancellationToken token) =>
         ReadAsync("""
-            SELECT TOP (@limit) Id, CheckKey, [Rule], OpenedAt, LastFailureAt, ResolvedAt, Detail
-            FROM dbo.Incident WHERE CheckKey = @key ORDER BY Id DESC
+            SELECT Id, CheckKey, [Rule], OpenedAt, LastFailureAt, ResolvedAt, Detail
+            FROM dbo.Incident WHERE CheckKey = @key ORDER BY Id
             """, 200, row => new IncidentLog(row.GetInt64(0), row.GetString(1), row.GetString(2),
                 Utc(row, 3), Utc(row, 4), row.IsDBNull(5) ? null : Utc(row, 5), Optional(row, 6)), token, key);
 

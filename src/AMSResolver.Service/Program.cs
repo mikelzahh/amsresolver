@@ -65,15 +65,17 @@ var testWebhook = builder.Configuration["TestNotifications:Webhook"];
 if (!string.IsNullOrWhiteSpace(testWebhook))
 {
     var checkKey = builder.Configuration["TestNotifications:CheckKey"];
+    var queueDirectory = builder.Configuration["TestNotifications:QueueDirectory"];
     if (!Uri.TryCreate(testWebhook, UriKind.Absolute, out var webhook) ||
         webhook.Scheme != Uri.UriSchemeHttp || !webhook.IsLoopback ||
         string.IsNullOrWhiteSpace(checkKey) || checkKey.Length > 160 ||
+        string.IsNullOrWhiteSpace(queueDirectory) || !Path.IsPathFullyQualified(queueDirectory) ||
         historyConnection is null ||
         !string.Equals(new SqlConnectionStringBuilder(historyConnection).InitialCatalog,
             "amos_test1", StringComparison.OrdinalIgnoreCase))
-        throw new InvalidOperationException("TestNotifications requires a loopback HTTP webhook, a check key and amos_test1 history.");
+        throw new InvalidOperationException("TestNotifications requires a loopback HTTP webhook, a check key, an absolute queue directory and amos_test1 history.");
     builder.Services.AddHostedService(services => new TestNotificationWorker(
-        services.GetRequiredService<SqlHistoryStore>(), webhook, checkKey,
+        services.GetRequiredService<SqlHistoryStore>(), webhook, checkKey, queueDirectory,
         services.GetRequiredService<ILogger<TestNotificationWorker>>()));
 }
 
