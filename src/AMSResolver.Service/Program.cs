@@ -55,6 +55,7 @@ if (datagramServiceName?.Length > 80 || datagramPollSeconds is < 5 or > 3600)
 if (!historyReadOnly)
 {
     builder.Services.AddHostedService<MonitorWorker>();
+    builder.Services.AddHostedService<QueueMonitorWorker>();
     if (!string.IsNullOrEmpty(datagramServiceName))
         builder.Services.AddHostedService(services => new DatagramServiceWorker(datagramServiceName,
             datagramPollSeconds, services.GetRequiredService<DatagramServiceState>(),
@@ -218,11 +219,9 @@ app.MapGet("/api/generation/{channel}/deliveries", async (string channel, string
 
 app.Run();
 
-static bool IsSelected(MonitoringOptions options, string channel) => options.ChannelIds.Length == 0 ||
-    options.ChannelIds.Any(id => SameChannel(id.Trim(), channel));
+static bool IsSelected(MonitoringOptions options, string channel) => options.IncludesChannel(channel);
 
-static bool SameChannel(string left, string right) =>
-    string.Equals(left.Replace('-', '_'), right.Replace('-', '_'), StringComparison.OrdinalIgnoreCase);
+static bool SameChannel(string left, string right) => MonitoringOptions.SameChannel(left, right);
 
 static bool IsOutgoing(MonitorState state, string channel) => state.Read().Snapshot?.Channels.Any(item =>
     item.Direction == "outgoing" && string.Equals(item.ChannelId, channel, StringComparison.Ordinal)) == true;

@@ -9,6 +9,12 @@ public sealed class MonitoringOptions
     public int QueryTimeoutSeconds { get; set; } = 20;
     public string[] ChannelIds { get; set; } = [];
     public Dictionary<string, string> Directions { get; set; } = new();
+
+    public bool IncludesChannel(string channel) => ChannelIds.Length == 0 ||
+        ChannelIds.Any(id => SameChannel(id.Trim(), channel));
+
+    public static bool SameChannel(string left, string right) =>
+        string.Equals(left.Replace('-', '_'), right.Replace('-', '_'), StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record ChannelMetrics(string ChannelId, bool InCatalog, bool? IsDisabled,

@@ -77,33 +77,42 @@ public sealed class SqlPilotSource(string connectionString)
             early.Add(new(ReadKey(reader, 0)!, reader.GetDateTime(1)));
 
         await reader.DisposeAsync();
-        OverdueQueue? queue = null;
-        if (route.QueueCheck is { } check)
-        {
-            await using var queueCommand = new SqlCommand(check.Sql, connection) { CommandTimeout = queryTimeout };
-            queueCommand.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
-            queueCommand.Parameters.Add("@thresholdMinutes", SqlDbType.Int).Value = check.ThresholdMinutes;
-            await using var queueReader = await queueCommand.ExecuteReaderAsync(token);
-            long count = 0;
-            long? oldestAgeSeconds = null;
-            var keys = new List<OverdueQueueKey>();
-            while (await queueReader.ReadAsync(token))
-            {
-                if (keys.Count == 0)
-                {
-                    count = queueReader.GetInt64(0);
-                    oldestAgeSeconds = queueReader.GetInt64(1);
-                }
-                keys.Add(new(ReadKey(queueReader, 2)!, ReadKey(queueReader, 3),
-                    ReadKey(queueReader, 4), ReadKey(queueReader, 5)));
-            }
-            queue = new(check.ThresholdMinutes, count, oldestAgeSeconds, keys);
-        }
-
+        var queue = route.QueueCheck is null ? null : await ReadQueueAsync(connection, route, queryTimeout, token);
         return new(route.Code, from, to, period, latest, totals, packages, details, early, DateTimeOffset.UtcNow)
         {
             Queue = queue
         };
+    }
+
+    public async Task<OverdueQueue> ReadQueueAsync(RouteProfile route, int queryTimeout, CancellationToken token)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        await SqlSourceConnection.OpenAsync(connection, token);
+        return await ReadQueueAsync(connection, route, queryTimeout, token);
+    }
+
+    private static async Task<OverdueQueue> ReadQueueAsync(SqlConnection connection, RouteProfile route,
+        int queryTimeout, CancellationToken token)
+    {
+        var check = route.QueueCheck ?? throw new InvalidOperationException("M07 is not configured for this route.");
+        await using var queueCommand = new SqlCommand(check.Sql, connection) { CommandTimeout = queryTimeout };
+        queueCommand.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
+        queueCommand.Parameters.Add("@thresholdMinutes", SqlDbType.Int).Value = check.ThresholdMinutes;
+        await using var queueReader = await queueCommand.ExecuteReaderAsync(token);
+        long count = 0;
+        long? oldestAgeSeconds = null;
+        var keys = new List<OverdueQueueKey>();
+        while (await queueReader.ReadAsync(token))
+        {
+            if (keys.Count == 0)
+            {
+                count = queueReader.GetInt64(0);
+                oldestAgeSeconds = queueReader.GetInt64(1);
+            }
+            keys.Add(new(ReadKey(queueReader, 2)!, ReadKey(queueReader, 3),
+                ReadKey(queueReader, 4), ReadKey(queueReader, 5)));
+        }
+        return new(check.ThresholdMinutes, count, oldestAgeSeconds, keys);
     }
 
     private static async Task ExpectRowAsync(SqlDataReader reader, CancellationToken token)
