@@ -36,7 +36,7 @@ public sealed class MonitorState
 
 public sealed class MonitorWorker(
     SqlMonitorSource source, MonitorState state, IOptions<MonitoringOptions> options,
-    ILogger<MonitorWorker> logger) : BackgroundService
+    SqlHistoryStore history, ILogger<MonitorWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -46,18 +46,28 @@ public sealed class MonitorWorker(
             {
                 var snapshot = await source.ReadAsync(options.Value, stoppingToken);
                 state.Succeeded(snapshot);
+                await history.RecordAsync(new("sql-source", "M01", true), stoppingToken);
+                await history.RecordAsync(new("journal", "M09", true), stoppingToken);
                 logger.LogInformation("SQL poll loaded {Channels} channels in {Duration} ms",
                     snapshot.Channels.Count, snapshot.DurationMs);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception exception)
+            catch (SourceConnectionException error)
             {
-                var message = exception is SqlException sql
-                    ? $"Ошибка SQL Server ({sql.Number})."
-                    : "Ошибка чтения данных мониторинга.";
+                var message = $"Ошибка подключения к SQL Server ({error.SqlNumber}).";
                 state.Failed(DateTimeOffset.UtcNow, message);
-                logger.LogWarning("Monitoring poll failed ({ErrorType}). {Message}",
-                    exception.GetType().Name, message);
+                logger.LogWarning("{Message}", message);
+                await history.RecordAsync(new("sql-source", "M01", false, message), stoppingToken);
+            }
+            catch (Exception error)
+            {
+                var message = error is SqlException sql
+                    ? $"Ошибка SQL-проверки журнала ({sql.Number})."
+                    : "Ошибка обработки результата проверки журнала.";
+                state.Failed(DateTimeOffset.UtcNow, message);
+                logger.LogWarning("{Message}", message);
+                await history.RecordAsync(new("sql-source", "M01", true), stoppingToken);
+                await history.RecordAsync(new("journal", "M09", false, message), stoppingToken);
             }
 
             try { await Task.Delay(TimeSpan.FromSeconds(options.Value.PollSeconds), stoppingToken); }

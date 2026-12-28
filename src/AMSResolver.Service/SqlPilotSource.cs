@@ -26,7 +26,7 @@ public sealed class SqlPilotSource(string connectionString)
         CancellationToken token)
     {
         await using var connection = new SqlConnection(connectionString);
-        await connection.OpenAsync(token);
+        await SqlSourceConnection.OpenAsync(connection, token);
         await using var command = new SqlCommand(route.Sql, connection) { CommandTimeout = queryTimeout };
         command.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
         command.Parameters.Add("@code", SqlDbType.NVarChar, 30).Value = route.Code;

@@ -34,7 +34,7 @@ public sealed class SqlMonitorSource(string connectionString)
         }
 
         await using var connection = new SqlConnection(connectionString);
-        await connection.OpenAsync(token);
+        await SqlSourceConnection.OpenAsync(connection, token);
         await using var command = new SqlCommand(ReadSnapshotSql, connection)
             { CommandTimeout = options.QueryTimeoutSeconds };
         await using var rows = await command.ExecuteReaderAsync(token);
@@ -126,5 +126,22 @@ public sealed class SqlMonitorSource(string connectionString)
         public long PackageErrors;
         public long IntakeErrors;
         public DateTime? LastPackageAt;
+    }
+}
+
+internal sealed class SourceConnectionException(int sqlNumber) : Exception
+{
+    public int SqlNumber { get; } = sqlNumber;
+}
+
+internal static class SqlSourceConnection
+{
+    public static async Task OpenAsync(SqlConnection connection, CancellationToken token)
+    {
+        try { await connection.OpenAsync(token); }
+        catch (SqlException error) when (!token.IsCancellationRequested)
+        {
+            throw new SourceConnectionException(error.Number);
+        }
     }
 }
