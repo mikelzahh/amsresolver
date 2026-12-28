@@ -113,10 +113,9 @@ public sealed class SqlPilotSource(string connectionString)
         return detail.Length <= 400 ? detail : detail[..400];
     }
 
-    public async Task<IReadOnlyList<RunObservation>> ReadRunsAsync(RouteProfile route,
+    public async Task<IReadOnlyList<RunObservation>> ReadRunsAsync(RouteProfile route, RouteRunCheck check,
         IReadOnlyList<string> openRunIds, int queryTimeout, CancellationToken token)
     {
-        var check = route.RunCheck ?? throw new InvalidOperationException("M05 is not configured for this route.");
         await using var connection = new SqlConnection(connectionString);
         await SqlSourceConnection.OpenAsync(connection, token);
         await using var command = new SqlCommand(check.Sql, connection) { CommandTimeout = queryTimeout };
@@ -130,7 +129,7 @@ public sealed class SqlPilotSource(string connectionString)
         {
             var id = ReadKey(reader, 0);
             if (string.IsNullOrWhiteSpace(id) || id.Length > 100 || !seen.Add(id))
-                throw new InvalidOperationException("M05 requires a unique run identifier of at most 100 characters.");
+                throw new InvalidOperationException("The schedule or run check requires a unique identifier of at most 100 characters.");
             runs.Add(new(id, reader.GetBoolean(1), reader.GetInt64(2)));
         }
         return runs;

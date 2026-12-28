@@ -44,7 +44,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    IF @Rule NOT IN (''M01'',''M02'',''M05'',''M06'',''M07'',''M09'') OR NULLIF(@CheckKey,N'''') IS NULL
+    IF @Rule NOT IN (''M01'',''M02'',''M04'',''M05'',''M06'',''M07'',''M09'') OR NULLIF(@CheckKey,N'''') IS NULL
         THROW 51001, N''Invalid monitor check.'', 1;
 
     DECLARE @now datetime2(3) = SYSUTCDATETIME();

@@ -19,22 +19,15 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
 
                 var code = route.Code.ToUpperInvariant();
                 if (route.RunCheck is { } runCheck && history.Configured)
-                {
-                    var prefix = $"run/{code}/";
-                    await ObserveAsync($"run/{code}", "M05", async () =>
-                    {
-                        var open = await history.OpenRunIdsAsync(prefix, stoppingToken);
-                        return await source.ReadRunsAsync(route, open, settings.QueryTimeoutSeconds, stoppingToken);
-                    }, async runs =>
-                    {
-                        foreach (var run in runs)
-                        {
-                            var detail = run.Completed ? $"Запуск {run.Id} завершён; длительность: {run.AgeSeconds} с."
-                                : $"Запуск {run.Id} не завершён; длительность: {run.AgeSeconds} с; порог: {runCheck.ThresholdMinutes} мин.";
-                            await history.RecordAsync(new(prefix + run.Id, "M05", run.Completed, detail), stoppingToken);
-                        }
-                    }, stoppingToken);
-                }
+                    await ObserveRunsAsync(route, runCheck, $"run/{code}", "M05", settings.QueryTimeoutSeconds,
+                        run => run.Completed ? $"Запуск {run.Id} завершён; длительность: {run.AgeSeconds} с."
+                            : $"Запуск {run.Id} не завершён; длительность: {run.AgeSeconds} с; порог: {runCheck.ThresholdMinutes} мин.",
+                        stoppingToken);
+                if (route.ScheduleCheck is { } schedule && history.Configured)
+                    await ObserveRunsAsync(route, schedule, $"schedule/{code}", "M04", settings.QueryTimeoutSeconds,
+                        slot => slot.Completed ? $"Плановый запуск {slot.Id} начался; задержка: {slot.AgeSeconds} с."
+                            : $"Пропущен плановый запуск {slot.Id}; ожидание: {slot.AgeSeconds} с; допуск: {schedule.ThresholdMinutes} мин.",
+                        stoppingToken);
                 if (route.QueueCheck is not null)
                     await ObserveAsync($"queue/{code}", "M07", async () =>
                     {
@@ -50,6 +43,18 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
             await Task.Delay(TimeSpan.FromSeconds(options.Value.PollSeconds), stoppingToken);
         }
     }
+
+    private Task ObserveRunsAsync(RouteProfile route, RouteRunCheck check, string key, string rule,
+        int timeout, Func<RunObservation, string> describe, CancellationToken token) =>
+        ObserveAsync(key, rule, async () =>
+        {
+            var open = await history.OpenRunIdsAsync(key + "/", rule, token);
+            return await source.ReadRunsAsync(route, check, open, timeout, token);
+        }, async runs =>
+        {
+            foreach (var run in runs)
+                await history.RecordAsync(new($"{key}/{run.Id}", rule, run.Completed, describe(run)), token);
+        }, token);
 
     private Task ObserveAsync(string key, string rule, Func<Task<string?>> read, CancellationToken token) =>
         ObserveAsync(key, rule, read,

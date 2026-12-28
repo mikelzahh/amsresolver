@@ -7,7 +7,7 @@ namespace AMSResolver.Service;
 public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
 public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
     RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys, RouteQueueCheck? QueueCheck,
-    string? FinalErrorSql, RouteRunCheck? RunCheck);
+    string? FinalErrorSql, RouteRunCheck? RunCheck, RouteRunCheck? ScheduleCheck);
 public sealed record RouteQueueCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteRunCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
@@ -93,19 +93,21 @@ public sealed partial class RouteProfiles(string directory)
                         if (string.IsNullOrWhiteSpace(finalErrorSql) || finalErrorSql.Contains("{{", StringComparison.Ordinal))
                             throw new InvalidDataException("Некорректный SQL-шаблон M06.");
                     }
-                    RouteRunCheck? runCheck = null;
-                    if (entry.RunCheck is { } run)
+                    RouteRunCheck? ReadRunCheck(QueueEntry? run, string rule)
                     {
+                        if (run is null)
+                            return null;
                         if (run.ThresholdMinutes is < 1 or > 525600 ||
                             !SqlFileName().IsMatch(run.QueryFile ?? ""))
-                            throw new InvalidDataException("Некорректная настройка порога или SQL-файла M05.");
+                            throw new InvalidDataException($"Некорректная настройка порога или SQL-файла {rule}.");
                         var runSql = Expand(File.ReadAllText(Path.Combine(directory, run.QueryFile!)));
                         if (string.IsNullOrWhiteSpace(runSql) || runSql.Contains("{{", StringComparison.Ordinal))
-                            throw new InvalidDataException("Некорректный SQL-шаблон M05.");
-                        runCheck = new(run.ThresholdMinutes, runSql);
+                            throw new InvalidDataException($"Некорректный SQL-шаблон {rule}.");
+                        return new(run.ThresholdMinutes, runSql);
                     }
                     if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
-                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck, finalErrorSql, runCheck)))
+                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck, finalErrorSql,
+                        ReadRunCheck(entry.RunCheck, "M05"), ReadRunCheck(entry.ScheduleCheck, "M04"))))
                         throw new InvalidDataException("Код маршрута указан дважды.");
                 }
                 current = new(next, null);
@@ -125,7 +127,7 @@ public sealed partial class RouteProfiles(string directory)
 
     private sealed record RouteEntry(string? Code, string? ChannelId, string? Name, string? QueryFile,
         string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys, QueueEntry? QueueCheck,
-        FinalErrorEntry? FinalErrorCheck, QueueEntry? RunCheck);
+        FinalErrorEntry? FinalErrorCheck, QueueEntry? RunCheck, QueueEntry? ScheduleCheck);
     private sealed record QueueEntry(string? QueryFile, int ThresholdMinutes);
     private sealed record FinalErrorEntry(string? QueryFile);
 
