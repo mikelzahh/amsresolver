@@ -55,7 +55,7 @@ if (datagramServiceName?.Length > 80 || datagramPollSeconds is < 5 or > 3600)
 if (!historyReadOnly)
 {
     builder.Services.AddHostedService<MonitorWorker>();
-    builder.Services.AddHostedService<QueueMonitorWorker>();
+    builder.Services.AddHostedService<RouteMonitorWorker>();
     if (!string.IsNullOrEmpty(datagramServiceName))
         builder.Services.AddHostedService(services => new DatagramServiceWorker(datagramServiceName,
             datagramPollSeconds, services.GetRequiredService<DatagramServiceState>(),

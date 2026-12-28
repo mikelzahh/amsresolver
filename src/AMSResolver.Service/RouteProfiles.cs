@@ -6,7 +6,8 @@ namespace AMSResolver.Service;
 
 public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
 public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
-    RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys, RouteQueueCheck? QueueCheck);
+    RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys, RouteQueueCheck? QueueCheck,
+    string? FinalErrorSql);
 public sealed record RouteQueueCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
 
@@ -82,8 +83,17 @@ public sealed partial class RouteProfiles(string directory)
                         $"{Quote(entry.RowsSchema)}.{Quote(entry.RowsTable)}";
                     var sqlKeys = new RouteKeys(entry.Keys.Package is null ? null : Quote(entry.Keys.Package),
                         Quote(entry.Keys.Order), Quote(entry.Keys.Event), Quote(entry.Keys.Item));
+                    string? finalErrorSql = null;
+                    if (entry.FinalErrorCheck is { } finalError)
+                    {
+                        if (!SqlFileName().IsMatch(finalError.QueryFile ?? ""))
+                            throw new InvalidDataException("Некорректный SQL-файл M06.");
+                        finalErrorSql = Expand(File.ReadAllText(Path.Combine(directory, finalError.QueryFile!)));
+                        if (string.IsNullOrWhiteSpace(finalErrorSql) || finalErrorSql.Contains("{{", StringComparison.Ordinal))
+                            throw new InvalidDataException("Некорректный SQL-шаблон M06.");
+                    }
                     if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
-                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck)))
+                        entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck, finalErrorSql)))
                         throw new InvalidDataException("Код маршрута указан дважды.");
                 }
                 current = new(next, null);
@@ -102,8 +112,10 @@ public sealed partial class RouteProfiles(string directory)
             throw new InvalidDataException("Некорректный SQL-идентификатор в профиле маршрута.");
 
     private sealed record RouteEntry(string? Code, string? ChannelId, string? Name, string? QueryFile,
-        string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys, QueueEntry? QueueCheck);
+        string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys, QueueEntry? QueueCheck,
+        FinalErrorEntry? FinalErrorCheck);
     private sealed record QueueEntry(string? QueryFile, int ThresholdMinutes);
+    private sealed record FinalErrorEntry(string? QueryFile);
 
     [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,29}\z")]
     private static partial Regex RouteCode();

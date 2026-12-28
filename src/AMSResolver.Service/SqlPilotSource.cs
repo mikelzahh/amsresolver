@@ -91,6 +91,26 @@ public sealed class SqlPilotSource(string connectionString)
         return await ReadQueueAsync(connection, route, queryTimeout, token);
     }
 
+    public async Task<string?> ReadFinalErrorAsync(RouteProfile route, int queryTimeout, CancellationToken token)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        await SqlSourceConnection.OpenAsync(connection, token);
+        await using var command = new SqlCommand(route.FinalErrorSql, connection) { CommandTimeout = queryTimeout };
+        command.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
+        await using var reader = await command.ExecuteReaderAsync(token);
+        if (!await reader.ReadAsync(token))
+            return null;
+
+        var stage = reader.GetString(0);
+        var code = reader.GetString(1);
+        var documentKey = ReadKey(reader, 2);
+        if (string.IsNullOrWhiteSpace(stage) || string.IsNullOrWhiteSpace(code) ||
+            string.IsNullOrWhiteSpace(documentKey))
+            throw new InvalidOperationException("M06 requires a stage, error code and document key.");
+        var detail = $"Этап: {stage}; код: {code}; ключ: {documentKey}.";
+        return detail.Length <= 400 ? detail : detail[..400];
+    }
+
     private static async Task<OverdueQueue> ReadQueueAsync(SqlConnection connection, RouteProfile route,
         int queryTimeout, CancellationToken token)
     {
