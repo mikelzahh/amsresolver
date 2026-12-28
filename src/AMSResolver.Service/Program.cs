@@ -61,6 +61,22 @@ if (!historyReadOnly)
             services.GetRequiredService<SqlHistoryStore>(), services.GetRequiredService<ILogger<DatagramServiceWorker>>()));
 }
 
+var testWebhook = builder.Configuration["TestNotifications:Webhook"];
+if (!string.IsNullOrWhiteSpace(testWebhook))
+{
+    var checkKey = builder.Configuration["TestNotifications:CheckKey"];
+    if (!Uri.TryCreate(testWebhook, UriKind.Absolute, out var webhook) ||
+        webhook.Scheme != Uri.UriSchemeHttp || !webhook.IsLoopback ||
+        string.IsNullOrWhiteSpace(checkKey) || checkKey.Length > 160 ||
+        historyConnection is null ||
+        !string.Equals(new SqlConnectionStringBuilder(historyConnection).InitialCatalog,
+            "amos_test1", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("TestNotifications requires a loopback HTTP webhook, a check key and amos_test1 history.");
+    builder.Services.AddHostedService(services => new TestNotificationWorker(
+        services.GetRequiredService<SqlHistoryStore>(), webhook, checkKey,
+        services.GetRequiredService<ILogger<TestNotificationWorker>>()));
+}
+
 var app = builder.Build();
 var frontend = Path.Combine(AppContext.BaseDirectory, "prototype.html");
 app.MapGet("/", () => Results.File(frontend, "text/html; charset=utf-8"));

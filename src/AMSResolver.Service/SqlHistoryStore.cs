@@ -56,13 +56,22 @@ public sealed class SqlHistoryStore(string? connectionString, ILogger<SqlHistory
             """, limit, row => new IncidentLog(row.GetInt64(0), row.GetString(1), row.GetString(2),
                 Utc(row, 3), Utc(row, 4), row.IsDBNull(5) ? null : Utc(row, 5), Optional(row, 6)), token);
 
+    public Task<IReadOnlyList<IncidentLog>> TestNotificationIncidentsAsync(string key, CancellationToken token) =>
+        ReadAsync("""
+            SELECT TOP (@limit) Id, CheckKey, [Rule], OpenedAt, LastFailureAt, ResolvedAt, Detail
+            FROM dbo.Incident WHERE CheckKey = @key ORDER BY Id DESC
+            """, 200, row => new IncidentLog(row.GetInt64(0), row.GetString(1), row.GetString(2),
+                Utc(row, 3), Utc(row, 4), row.IsDBNull(5) ? null : Utc(row, 5), Optional(row, 6)), token, key);
+
     private async Task<IReadOnlyList<T>> ReadAsync<T>(string sql, int limit,
-        Func<SqlDataReader, T> map, CancellationToken token)
+        Func<SqlDataReader, T> map, CancellationToken token, string? key = null)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(token);
         await using var cmd = new SqlCommand(sql, connection) { CommandTimeout = 5 };
         cmd.Parameters.Add("@limit", SqlDbType.Int).Value = Math.Clamp(limit, 1, 200);
+        if (key is not null)
+            cmd.Parameters.Add("@key", SqlDbType.NVarChar, 160).Value = key;
         await using var reader = await cmd.ExecuteReaderAsync(token);
         var rows = new List<T>();
         while (await reader.ReadAsync(token))
