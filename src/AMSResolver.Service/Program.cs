@@ -1,7 +1,9 @@
+using System.Text.Json;
 using AMSResolver.Service;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseWindowsService(options => options.ServiceName = "AMSResolver");
@@ -94,10 +96,17 @@ foreach (var destination in testDestinations)
 }
 
 var app = builder.Build();
-var frontend = Path.Combine(AppContext.BaseDirectory, "prototype.html");
-app.MapGet("/", () => Results.File(frontend, "text/html; charset=utf-8"));
-app.MapGet("/prototype.html", () => Results.File(frontend, "text/html; charset=utf-8"));
-app.MapGet("/AMSResolver_snapshot.local.js", () => Results.NoContent());
+var monitorDirectory = Path.Combine(AppContext.BaseDirectory, "monitor");
+var monitorIndex = Path.Combine(monitorDirectory, "index.html");
+if (File.Exists(monitorIndex))
+{
+    var monitorFiles = new PhysicalFileProvider(monitorDirectory);
+    app.Lifetime.ApplicationStopped.Register(monitorFiles.Dispose);
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = monitorFiles, RequestPath = "/monitor" });
+    app.MapGet("/monitor", () => Results.File(monitorIndex, "text/html; charset=utf-8"));
+}
+app.MapGet("/", () => Results.Redirect("/monitor/"));
+app.MapGet("/prototype.html", () => Results.Redirect("/monitor/"));
 app.MapGet("/api/status", (MonitorState state, SqlHistoryStore history, DatagramServiceState datagram, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
@@ -152,8 +161,59 @@ app.MapGet("/api/routes", (RouteProfiles profiles, IOptions<MonitoringOptions> o
     context.Response.Headers.CacheControl = "no-store";
     var catalog = profiles.Read();
     return Results.Ok(new { routes = catalog.Routes.Values.Where(route => IsSelected(options.Value, route.ChannelId)).Select(route =>
-        new { route.Code, route.ChannelId, route.Name, route.Keys }), catalog.Error });
+        new
+        {
+            route.Code, route.ChannelId, route.Name, route.Keys,
+            Rules = new[]
+            {
+                new { Code = "M04", Name = "Старт по расписанию", Enabled = route.ScheduleCheck is not null, ThresholdMinutes = route.ScheduleCheck?.ThresholdMinutes },
+                new { Code = "M05", Name = "Длительность запуска", Enabled = route.RunCheck is not null, ThresholdMinutes = route.RunCheck?.ThresholdMinutes },
+                new { Code = "M06", Name = "Окончательная ошибка", Enabled = route.FinalErrorSql is not null, ThresholdMinutes = (int?)null },
+                new { Code = "M07", Name = "Просрочка в очереди", Enabled = route.QueueCheck is not null, ThresholdMinutes = route.QueueCheck?.ThresholdMinutes },
+                new { Code = "M08", Name = "Сверка с очередью", Enabled = route.ReconciliationSql is not null, ThresholdMinutes = (int?)null }
+            }
+        }), catalog.Error });
 });
+var editProfiles = builder.Configuration.GetValue<bool>("RouteProfiles:EnableEditing");
+app.MapGet("/api/route-settings", (RouteProfiles profiles, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    try
+    {
+        var settings = profiles.ReadSettings();
+        return Results.Ok(new { settings.Profiles, settings.Revision, editable = editProfiles && IsLocalProfileRequest(context) });
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+    {
+        return Results.Json(new { error = "Не удалось прочитать файл профилей." }, statusCode: 503);
+    }
+});
+app.MapPut("/api/route-settings", (RouteSettingsUpdate update, RouteProfiles profiles, HttpContext context) =>
+{
+    if (!editProfiles || !IsLocalProfileRequest(context) || context.Request.Headers["X-AMSResolver-Edit"] != "1")
+        return Results.StatusCode(403);
+    if (update.Profile is null || string.IsNullOrEmpty(update.Revision))
+        return Results.BadRequest(new { error = "Укажите профиль и версию настроек." });
+    try
+    {
+        return profiles.Save(update.Profile, update.Create, update.Revision)
+            ? Results.NoContent()
+            : Results.Conflict(new { error = "Профили изменились или код уже занят. Обновите список и повторите правку." });
+    }
+    catch (InvalidDataException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (FileNotFoundException)
+    {
+        return Results.BadRequest(new { error = "Файл профилей или указанный SQL-шаблон отсутствует." });
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+    {
+        return Results.Json(new { error = "Не удалось сохранить файл профилей." }, statusCode: 503);
+    }
+});
+
 app.MapGet("/api/history/polls", (int? limit, SqlHistoryStore history, CancellationToken token) =>
     ReadHistoryAsync(history, () => history.PollsAsync(limit ?? 50, token)));
 app.MapGet("/api/incidents", (int? limit, SqlHistoryStore history, CancellationToken token) =>
@@ -250,3 +310,9 @@ static async Task<IResult> ReadHistoryAsync<T>(SqlHistoryStore history, Func<Tas
             statusCode: 503);
     }
 }
+
+static bool IsLocalProfileRequest(HttpContext context) =>
+    context.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address) &&
+    (context.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1");
+
+sealed record RouteSettingsUpdate(RouteProfiles.RouteEntry? Profile, string Revision, bool Create);
