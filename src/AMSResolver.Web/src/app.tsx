@@ -1,6 +1,7 @@
+import { Generation, RouteDiagnostics } from "./diagnostics"
 import { ChannelSettings, History } from "./operations"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Activity, Database, Network, PackageSearch, RefreshCw, Search, X } from "lucide-react"
+import { Activity, Database, History as HistoryIcon, Network, Settings2, TriangleAlert, PackageSearch, RefreshCw, Search, X } from "lucide-react"
 import { Badge, Button, Card, CardHeader, Input, Table, type Tone } from "./ui"
 import { databaseTime, key, number, read, type Channel, type ChannelResult, type Detail, type PackageResult, type Route, type Snapshot, type Status } from "./api"
 
@@ -74,10 +75,10 @@ function channelState(channel: Channel): [Tone, string] {
   return ["neutral", "Настройка неизвестна"]
 }
 const directions = { incoming: "Входящий", outgoing: "Исходящий" }
-function Channels({ snapshot, error, open }: { snapshot: Snapshot | null; error: string | null; open: (channel: Channel) => void }) {
+function Channels({ snapshot, error, open, initiallyOnlyErrors }: { snapshot: Snapshot | null; error: string | null; open: (channel: Channel) => void; initiallyOnlyErrors: boolean }) {
   const [search, setSearch] = useState("")
   const [direction, setDirection] = useState("")
-  const [onlyErrors, setOnlyErrors] = useState(false)
+  const [onlyErrors, setOnlyErrors] = useState(initiallyOnlyErrors)
   const [stateFilter, setStateFilter] = useState("")
   const channels = snapshot?.channels ?? []
   const filtered = channels.filter(channel =>
@@ -118,7 +119,7 @@ function Channels({ snapshot, error, open }: { snapshot: Snapshot | null; error:
           <td className="numeric">{number(channel.packages)}</td><td className="numeric">{number(channel.completed)}</td>
           <td className="numeric">{number(channel.packageErrors)}{channel.intakeErrors > 0 && <small className="cell-note">До пакета: {number(channel.intakeErrors)}</small>}</td>
           <td>{databaseTime(channel.lastPackageAt)}</td>
-          <td><Button variant="ghost" aria-label={"Пакеты " + channel.channelId} onClick={() => open(channel)}><PackageSearch size={16} aria-hidden="true" /> Пакеты</Button></td>
+          <td><Button variant="ghost" aria-label={"Пакеты " + channel.channelId} onClick={() => open(channel)}><PackageSearch size={16} aria-hidden="true" /> Пакеты</Button>{channel.direction === "outgoing" && <a className="row-link" href={"#/channels?generation=" + encodeURIComponent(channel.channelId)}>Генерация</a>}</td>
         </tr>
       }) : <tr><td className="empty" colSpan={8}>{snapshot ? "Каналы не найдены." : error ?? "Ожидается первый опрос."}</td></tr>}</tbody>
     </Table>
@@ -167,7 +168,7 @@ function Coverage({ routes, snapshot, online, routeError }: { routes: Route[]; s
         const check = detail?.reconciliation
         const dependency = check?.prerequisite
         return <tr key={route.code}>
-          <th scope="row">{route.code} · {route.name}<small className="cell-note">{detail ? detail.from + " — " + detail.to : ""}</small>
+          <th scope="row"><a className="row-link" href={"#/coverage?route=" + encodeURIComponent(route.code)}>{route.code} · {route.name}</a><small className="cell-note">{detail ? detail.from + " — " + detail.to : ""}</small>
             {dependency && <small className="cell-note">Кандидаты до проверки предпосылки</small>}</th>
           <td className="numeric">{number(check?.expected)}</td><td className="numeric">{number(check?.matched)}</td>
           <td>{check ? number(check.missing) : row && "error" in row ? row.error : detail ? "Сверка не настроена" : "Ожидается сверка"}
@@ -243,42 +244,85 @@ function PackageDialog({ channel, close }: { channel: Channel; close: () => void
   </dialog>
 }
 
+const navigation = [
+  ["overview", "Мониторинг", Activity],
+  ["channels", "Каналы", Network],
+  ["coverage", "Полнота обмена", Database],
+  ["polls", "История опросов", HistoryIcon],
+  ["incidents", "Инциденты", TriangleAlert],
+  ["settings", "Каналы и правила", Settings2],
+] as const
+
+function currentPage(location: string) {
+  const page = location.replace(/^#\/?/, "").split("?")[0]
+  return navigation.find(([id]) => id === page)?.[0] ?? "overview"
+}
+
+function Overview({ monitor }: { monitor: ReturnType<typeof useMonitor> }) {
+  const { snapshot, sqlError, routes, status, api } = monitor
+  const channels = snapshot?.channels
+  const metrics = [
+    { label: "Каналы", value: channels?.length, href: "#/channels" },
+    { label: "Каналы с ошибками", value: channels?.filter(channel => channel.packageErrors > 0 || channel.intakeErrors > 0).length, href: "#/channels?errors=1" },
+    { label: "Маршруты с профилями", value: monitor.routeError ? null : routes.length, href: "#/coverage" },
+  ]
+  return <>
+    <Infrastructure status={status} api={api} />
+    <Card>
+      <CardHeader><div><h2>Сводка обменов</h2>
+        {snapshot && <p>Последний успешный опрос {new Date(snapshot.capturedAt).toLocaleString("ru-RU")}</p>}
+      </div></CardHeader>
+      {sqlError && <p className="panel-notice" role="status">{sqlError}{snapshot ? " Показан последний доступный срез." : ""}</p>}
+      <dl className="catalog-metrics overview-metrics">
+        {metrics.map(metric => <div key={metric.label}>
+          <dt><a href={metric.href}>{metric.label}</a></dt><dd>{number(metric.value)}</dd>
+        </div>)}
+      </dl>
+    </Card>
+  </>
+}
+
 export function App() {
   const monitor = useMonitor()
-  const [page, setPage] = useState(() => window.location.hash)
+  const [location, setLocation] = useState(() => window.location.hash)
+  const page = currentPage(location)
+  const main = useRef<HTMLElement>(null)
+  const [channel, setChannel] = useState<Channel>()
   useEffect(() => {
-    const update = () => setPage(window.location.hash)
+    const update = () => { setChannel(undefined); setLocation(window.location.hash) }
     window.addEventListener("hashchange", update)
     return () => window.removeEventListener("hashchange", update)
   }, [])
-  const [channel, setChannel] = useState<Channel>()
   useEffect(() => {
-    const target = document.getElementById(page.slice(1))
-    if (target) target.scrollIntoView()
-    else window.scrollTo(0, 0)
-  }, [page])
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [location])
+  const params = new URLSearchParams(location.split("?")[1])
+  const routeCode = params.get("route")
+  const generationChannel = params.get("generation")
+  const title = navigation.find(([id]) => id === page)?.[1]
   return <div className="app-shell">
-    <a className="skip-link" href="#main">К содержанию</a>
+    <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); main.current?.focus() }}>К содержанию</a>
     <aside className="sidebar">
-      <a className="brand" href="#main"><span>AMS</span> AMSResolver</a>
+      <a className="brand" href="#/overview"><span>AMS</span> AMSResolver</a>
       <nav aria-label="Навигация">
-        <a href="#main" aria-current={page === "" || page === "#main" ? "page" : undefined}><Activity size={18} aria-hidden="true" /> Мониторинг</a>
-        <a href="#channels"><Network size={18} aria-hidden="true" /> Каналы</a>
-        <a href="#coverage"><Database size={18} aria-hidden="true" /> Полнота обмена</a>
-        <a href="#polls" aria-current={page === "#polls" ? "page" : undefined}>История опросов</a>
-        <a href="#incidents" aria-current={page === "#incidents" ? "page" : undefined}>Инциденты</a>
-        <a href="#settings" aria-current={page === "#settings" ? "page" : undefined}>Каналы и правила</a>
+        {navigation.map(([id, label, Icon]) => <a key={id} href={"#/" + id} aria-current={page === id ? "page" : undefined}>
+          <Icon size={18} aria-hidden="true" /> {label}
+        </a>)}
       </nav>
     </aside>
-    <main id="main">
-      {page === "#polls" || page === "#incidents" ? <History key={page} incidents={page === "#incidents"} /> :
-        page === "#settings" ? <ChannelSettings routes={monitor.routes} channels={monitor.snapshot?.channels ?? []} error={monitor.routeError} /> : <>
-      <h1>Мониторинг обменов</h1>
-      <Infrastructure status={monitor.status} api={monitor.api} />
-      <Channels snapshot={monitor.snapshot} error={monitor.sqlError} open={setChannel} />
-      <Coverage routes={monitor.routes} snapshot={monitor.snapshot} online={monitor.api===true && !monitor.sqlError} routeError={monitor.routeError} />
-      </>}
+    <main id="main" ref={main} tabIndex={-1}>
+      {page === "coverage" && routeCode ? <RouteDiagnostics key={routeCode} code={routeCode} route={monitor.routes.find(route => route.code === routeCode)} /> :
+        page === "channels" && generationChannel ? <Generation key={generationChannel} channel={generationChannel} /> :
+        page === "polls" || page === "incidents" ? <History key={page} incidents={page === "incidents"} /> :
+        page === "settings" ? <ChannelSettings routes={monitor.routes} channels={monitor.snapshot?.channels ?? []} error={monitor.routeError} /> : <>
+          <h1>{page === "overview" ? "Мониторинг обменов" : title}</h1>
+          {page === "overview" && <Overview monitor={monitor} />}
+          {page === "channels" && <Channels key={location} snapshot={monitor.snapshot} error={monitor.sqlError} open={setChannel}
+            initiallyOnlyErrors={new URLSearchParams(location.split("?")[1]).get("errors") === "1"} />}
+          {page === "coverage" && <Coverage routes={monitor.routes} snapshot={monitor.snapshot} online={monitor.api===true && !monitor.sqlError} routeError={monitor.routeError} />}
+        </>}
     </main>
-    {channel && <PackageDialog channel={channel} close={() => setChannel(undefined)} />}
+    {page === "channels" && channel && <PackageDialog channel={channel} close={() => setChannel(undefined)} />}
   </div>
 }

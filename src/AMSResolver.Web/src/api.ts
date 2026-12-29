@@ -31,11 +31,21 @@ export type Detail = {
   from: string
   to: string
   sent: number | null
-  totals: { completed: number }
+  totals: {
+    packages: number; completed: number; channelRows: number; withoutLaunch: number
+    launchedWithoutCompletion: number; packagesWithoutRows: number; packageErrors: number; rowErrors: number; earlyErrors: number
+  }
+  queue?: {
+    count: number; thresholdMinutes: number; oldestAgeSeconds: number | null
+    keys: { deliveryId: string; entityId: string | null; itemId: string | null; workOrderId: string | null }[]
+  } | null
+  packages: { delivery: string; created: string; launched: string | null; completed: string | null; rowsInPackage: number; hasError: boolean }[]
+  rows: { delivery: string | null; entity: string | null; item: string | null; workOrder: string | null; created: string; hasError: boolean }[]
+  early: { observation: string; created: string }[]
   reconciliation: {
     expected: number; matched: number; missing: number
     missingKeys: { documentKey: string; eventKey: string }[]
-    prerequisite?: { source: string; errorCode: number | null; missingCount: number | null } | null
+    prerequisite?: { source: string; errorCode: number | null; missingCount: number | null; missingWorkOrders: string[] } | null
   } | null
 }
 export type PackageResult = {
