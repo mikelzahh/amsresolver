@@ -18,9 +18,12 @@ public sealed record OverdueQueue(int ThresholdMinutes, long Count, long? Oldest
     IReadOnlyList<OverdueQueueKey> Keys);
 public sealed record RunObservation(string Id, bool Completed, long AgeSeconds);
 public sealed record MissingDocument(string DocumentKey, string EventKey);
+public sealed record QueuePrerequisite(string Source, int? ErrorCode, long? MissingCount,
+    IReadOnlyList<string> MissingWorkOrders);
 public sealed record QueueReconciliation(long Expected, long Matched, IReadOnlyList<MissingDocument> MissingKeys)
 {
     public long Missing => Expected - Matched;
+    public QueuePrerequisite? Prerequisite { get; init; }
 }
 public sealed record PilotDetail(string Channel, DateOnly From, DateOnly To, string Period,
     DateTime? LatestPackage, PilotTotals Totals, IReadOnlyList<PilotPackage> Packages,
@@ -120,7 +123,24 @@ public sealed class SqlPilotSource(string connectionString)
         }
         if (missing.Count > expected - matched || (expected > matched && missing.Count == 0))
             throw new InvalidOperationException("Invalid M08 missing-key result.");
-        return new(expected, matched, missing);
+        QueuePrerequisite? prerequisite = null;
+        if (await reader.NextResultAsync(token))
+        {
+            await ExpectRowAsync(reader, token);
+            var source = reader.GetString(0);
+            int? errorCode = reader.IsDBNull(1) ? null : reader.GetInt32(1);
+            long? missingCount = reader.IsDBNull(2) ? null : reader.GetInt64(2);
+            if (!await reader.NextResultAsync(token))
+                throw new InvalidOperationException("M08 prerequisite result lacks its key list.");
+            var orders = new List<string>();
+            while (await reader.ReadAsync(token))
+                orders.Add(ReadKey(reader, 0) ?? throw new InvalidOperationException("M08 prerequisite requires a work order key."));
+            if ((errorCode.HasValue && (missingCount.HasValue || orders.Count != 0)) ||
+                (!errorCode.HasValue && (!missingCount.HasValue || missingCount < orders.Count)))
+                throw new InvalidOperationException("Invalid M08 prerequisite result.");
+            prerequisite = new(source, errorCode, missingCount, orders);
+        }
+        return new(expected, matched, missing) { Prerequisite = prerequisite };
     }
 
     public async Task<OverdueQueue> ReadQueueAsync(RouteProfile route, int queryTimeout, CancellationToken token)
