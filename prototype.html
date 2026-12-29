@@ -854,6 +854,7 @@ function pilotTable(label,columns,records) {
 }
 function renderPilot(body, detail) {
   const t=detail.totals
+  const reconciliation=detail.reconciliation
   const cards=[['Ожидалось',detail.expected],['Пакеты в журнале',t.packages],['Строки в пакетах',t.channelRows],['Отправлено',detail.sent]]
   const diagnostics=[
     ['Подготовлено к отправке · Launched',t.launched],['Обработан ответ · Completed',t.completed],
@@ -875,10 +876,15 @@ function renderPilot(body, detail) {
       queue.keys.map(key=>[key.deliveryId,key.entityId,key.itemId,key.workOrderId])):''):''
   body.innerHTML=`<div class=line><p>Период по дате создания пакета ${esc(detail.from)} – ${esc(detail.to)} включительно (время БД). SQL-опрос ${esc(new Date(detail.capturedAt).toLocaleString('ru'))}.</p>
     <div class=checklist>${cards.map(([name,value])=>`<div>${name}<strong>${value===null?dataBadge('unchecked'):fmt(value)}</strong></div>`).join('')}</div>
-    <p>Ожидалось — нужен согласованный перечень обязательств. Отправлено — нужен результат исходящей попытки. Полнота отправки пока не рассчитывается.</p></div>
+    <p>${reconciliation?'Ожидаемые документы рассчитаны по критерию профиля.':'Ожидалось — нужен согласованный перечень обязательств.'} Отправлено — нужен результат исходящей попытки.</p></div>
     <div class=line><h3>Технические отметки и расхождения</h3><div class=checklist style="margin-top:10px">${diagnostics.map(([name,value])=>`<div>${name}<strong>${fmt(value)}</strong></div>`).join('')}</div>
     </div>
     ${queueView}
+    ${reconciliation? `<div class=line><h3>Сверка с очередью · M08</h3>
+      <div class=checklist><div>Найдены в очереди<strong>${fmt(reconciliation.matched)}</strong></div>
+      <div>Нет в очереди<strong>${fmt(reconciliation.missing)}</strong></div></div></div>`+
+      (reconciliation.missingKeys.length?pilotTable('Отсутствуют в очереди',['Ключ документа','Ключ события'],
+        reconciliation.missingKeys.map(row=>[row.documentKey,row.eventKey])):''):''}
     ${pilotTable('Пакеты · расхождения в начале',['DeliveryID','Создан','Строк','Launched','Completed','Диагностика'],packages)}
     ${pilotTable('Зарегистрированные строки',['DeliveryID','entityID','itemID','Наряд','Пакет создан','Ошибка строки'],detail.rows.map(r=>[r.delivery,r.entity,r.item,r.workOrder,r.created,r.hasError?'Есть':'—']))}
     ${pilotTable('Ошибки получения пакета',['WeAreGoID','Время'],detail.early.map(r=>[r.observation,r.created]))}

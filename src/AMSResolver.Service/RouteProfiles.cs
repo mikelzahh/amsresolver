@@ -7,7 +7,7 @@ namespace AMSResolver.Service;
 public sealed record RouteKeys(string? Package, string Order, string Event, string Item);
 public sealed record RouteProfile(string Code, string ChannelId, string Name, string? ErrorElement,
     RouteKeys Keys, string Sql, string? RowsTable, RouteKeys SqlKeys, RouteQueueCheck? QueueCheck,
-    string? FinalErrorSql, RouteRunCheck? RunCheck, RouteRunCheck? ScheduleCheck);
+    string? FinalErrorSql, RouteRunCheck? RunCheck, RouteRunCheck? ScheduleCheck, string? ReconciliationSql);
 public sealed record RouteQueueCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteRunCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
@@ -105,9 +105,18 @@ public sealed partial class RouteProfiles(string directory)
                             throw new InvalidDataException($"Некорректный SQL-шаблон {rule}.");
                         return new(run.ThresholdMinutes, runSql);
                     }
+                    string? reconciliationSql = null;
+                    if (entry.ReconciliationCheck is { } reconciliation)
+                    {
+                        if (!SqlFileName().IsMatch(reconciliation.QueryFile ?? ""))
+                            throw new InvalidDataException("Некорректный SQL-файл M08.");
+                        reconciliationSql = Expand(File.ReadAllText(Path.Combine(directory, reconciliation.QueryFile!)));
+                        if (string.IsNullOrWhiteSpace(reconciliationSql) || reconciliationSql.Contains("{{", StringComparison.Ordinal))
+                            throw new InvalidDataException("Некорректный SQL-шаблон M08.");
+                    }
                     if (!next.TryAdd(entry.Code!, new(entry.Code!, entry.ChannelId, entry.Name,
                         entry.ErrorElement, entry.Keys, expanded, table, sqlKeys, queueCheck, finalErrorSql,
-                        ReadRunCheck(entry.RunCheck, "M05"), ReadRunCheck(entry.ScheduleCheck, "M04"))))
+                        ReadRunCheck(entry.RunCheck, "M05"), ReadRunCheck(entry.ScheduleCheck, "M04"), reconciliationSql)))
                         throw new InvalidDataException("Код маршрута указан дважды.");
                 }
                 current = new(next, null);
@@ -127,7 +136,8 @@ public sealed partial class RouteProfiles(string directory)
 
     private sealed record RouteEntry(string? Code, string? ChannelId, string? Name, string? QueryFile,
         string? RowsSchema, string? RowsTable, string? ErrorElement, RouteKeys? Keys, QueueEntry? QueueCheck,
-        FinalErrorEntry? FinalErrorCheck, QueueEntry? RunCheck, QueueEntry? ScheduleCheck);
+        FinalErrorEntry? FinalErrorCheck, QueueEntry? RunCheck, QueueEntry? ScheduleCheck,
+        FinalErrorEntry? ReconciliationCheck);
     private sealed record QueueEntry(string? QueryFile, int ThresholdMinutes);
     private sealed record FinalErrorEntry(string? QueryFile);
 

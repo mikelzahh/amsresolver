@@ -17,13 +17,19 @@ public sealed record OverdueQueueKey(string DeliveryId, string? EntityId, string
 public sealed record OverdueQueue(int ThresholdMinutes, long Count, long? OldestAgeSeconds,
     IReadOnlyList<OverdueQueueKey> Keys);
 public sealed record RunObservation(string Id, bool Completed, long AgeSeconds);
+public sealed record MissingDocument(string DocumentKey, string EventKey);
+public sealed record QueueReconciliation(long Expected, long Matched, IReadOnlyList<MissingDocument> MissingKeys)
+{
+    public long Missing => Expected - Matched;
+}
 public sealed record PilotDetail(string Channel, DateOnly From, DateOnly To, string Period,
     DateTime? LatestPackage, PilotTotals Totals, IReadOnlyList<PilotPackage> Packages,
     IReadOnlyList<PilotRow> Rows, IReadOnlyList<PilotError> Early, DateTimeOffset CapturedAt)
 {
-    public long? Expected => null;
+    public long? Expected => Reconciliation?.Expected;
     public long? Sent => null;
     public OverdueQueue? Queue { get; init; }
+    public QueueReconciliation? Reconciliation { get; init; }
 }
 
 public sealed class SqlPilotSource(string connectionString)
@@ -80,10 +86,41 @@ public sealed class SqlPilotSource(string connectionString)
 
         await reader.DisposeAsync();
         var queue = route.QueueCheck is null ? null : await ReadQueueAsync(connection, route, queryTimeout, token);
+        var reconciliation = route.ReconciliationSql is null ? null
+            : await ReadReconciliationAsync(connection, route, from, to, queryTimeout, token);
         return new(route.Code, from, to, period, latest, totals, packages, details, early, DateTimeOffset.UtcNow)
         {
-            Queue = queue
+            Queue = queue,
+            Reconciliation = reconciliation
         };
+    }
+
+    private static async Task<QueueReconciliation> ReadReconciliationAsync(SqlConnection connection,
+        RouteProfile route, DateOnly from, DateOnly to, int queryTimeout, CancellationToken token)
+    {
+        await using var command = new SqlCommand(route.ReconciliationSql, connection) { CommandTimeout = queryTimeout };
+        command.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = route.ChannelId;
+        command.Parameters.Add("@from", SqlDbType.Date).Value = from.ToDateTime(TimeOnly.MinValue);
+        command.Parameters.Add("@toExclusive", SqlDbType.Date).Value = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        await ExpectRowAsync(reader, token);
+        var expected = reader.GetInt64(0);
+        var matched = reader.GetInt64(1);
+        if (matched < 0 || expected < matched || !await reader.NextResultAsync(token))
+            throw new InvalidOperationException("Invalid M08 result.");
+
+        var missing = new List<MissingDocument>();
+        while (await reader.ReadAsync(token))
+        {
+            var documentKey = ReadKey(reader, 0);
+            var eventKey = ReadKey(reader, 1);
+            if (string.IsNullOrWhiteSpace(documentKey) || string.IsNullOrWhiteSpace(eventKey))
+                throw new InvalidOperationException("M08 requires document and event keys.");
+            missing.Add(new(documentKey, eventKey));
+        }
+        if (missing.Count > expected - matched || (expected > matched && missing.Count == 0))
+            throw new InvalidOperationException("Invalid M08 missing-key result.");
+        return new(expected, matched, missing);
     }
 
     public async Task<OverdueQueue> ReadQueueAsync(RouteProfile route, int queryTimeout, CancellationToken token)
