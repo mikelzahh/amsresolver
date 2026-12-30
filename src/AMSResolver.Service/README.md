@@ -158,3 +158,25 @@ Datagram__WindowsServiceName задаёт системное имя локаль
 Для локального запуска задайте `RouteProfiles__EnableEditing=true` и направьте `RouteProfiles__Directory` на отдельную копию каталога Routes. Откройте «Каналы и правила» с адреса loopback. У учётной записи AMSResolver должны быть права записи в этот каталог.
 
 Редактор сохраняет профили в routes.json. SQL-файлы размещаются администратором в каталоге Routes заранее. Сервис проверяет ссылки на файлы, идентификаторы и диапазоны порогов перед сохранением. Фактическую доступность таблиц и корректность запросов проверяйте через сверку маршрута. При конфликте версий загрузите актуальные настройки и повторите правку.
+
+### Ключи поиска по наряду
+
+API поиска принимает номер WONo и сопоставляет строки исходящих каналов по WorkOrderID. По умолчанию используется id_wo_toir. Для каналов с другой моделью настройте `WorkOrderTrace:ChannelMappings` в конфигурации сервиса. Режим `plan` использует id_toir. Режим `equipment` сопоставляет id_equipment с CompEquipmentID через WorkOrder.CompID и ComponentUnit.CompID. Режим `unsupported` отключает сопоставление для указанного канала.
+
+```json
+{
+  "WorkOrderTrace": {
+    "IncomingChannels": ["503_WORKSHIFTREPORT_ALTAN_TOIR"],
+    "JournalTables": { "503_WORKSHIFTREPORT_ALTAN_TOIR": "503_WORKSHIFTREPORT-ALTAN-TOIR" },
+    "ChannelMappings": {
+      "217_WORKORDER-TOIR-GDP": "orderStages",
+      "401_PLAN-TOIR-ASD": "plan",
+      "501_EQUIPMENT-TOIR-ALTAN": "equipment"
+    }
+  }
+}
+```
+
+### Блокировка выгрузки неразрешённым пакетом
+
+Если установленная процедура web.00_GetDelivery откатывает формирование нового пакета при наличии старой неразрешённой ошибки канала, задайте `Generation__BlocksOnUnresolvedPackages=true` в конфигурации сервиса. В диагностике генерации и поиске по наряду показываются пакеты с IsResolved = 0, пустым ConfirmationResolved и непустым в смысле SQL IS NOT NULL полем LocalException или ErrText. Для чтения требуются права на эти столбцы web.Delivery. После обновления процедуры без блокировки всего канала настройку следует выключить.

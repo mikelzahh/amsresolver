@@ -114,3 +114,19 @@ main:focus { outline: none; }
 .row-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 td .row-link { margin-inline-start: 10px; }
 .evidence + .evidence { border-top: 1px solid var(--border); }
+
+.package-body-dialog { width: min(940px, calc(100vw - 32px)); max-height: 85vh; padding: 0; border: 1px solid var(--border); border-radius: 12px; }
+.package-body-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.package-body { margin: 0; max-height: 65vh; overflow: auto; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.row-link { cursor: pointer; }
+
+.work-order-table { table-layout: fixed; min-width: 760px; }
+.work-order-table col:nth-child(1) { width: 16%; }
+.work-order-table col:nth-child(2) { width: 12%; }
+.work-order-table col:nth-child(3) { width: 18%; }
+.work-order-table col:nth-child(4) { width: 32%; }
+.work-order-table col:nth-child(5) { width: 22%; }
+.work-order-table tbody + tbody { border-top: 2px solid var(--border); }
+.work-order-table th[scope="rowgroup"] { vertical-align: top; }
+.work-order-table .row-link { margin-inline-start: 0; }
+.work-order-table .work-order-note .panel-notice { margin: 0; }

@@ -26,7 +26,8 @@ var sql = new SqlConnectionStringBuilder(connectionString)
 builder.Services.AddSingleton(new SqlMonitorSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlPilotSource(sql.ConnectionString));
 builder.Services.AddSingleton(new SqlPackageSource(sql.ConnectionString));
-builder.Services.AddSingleton(new SqlGenerationSource(sql.ConnectionString));
+builder.Services.AddSingleton(new SqlGenerationSource(sql.ConnectionString,
+    builder.Configuration.GetValue<bool>("Generation:BlocksOnUnresolvedPackages")));
 var profileDirectory = builder.Configuration["RouteProfiles:Directory"];
 builder.Services.AddSingleton(new RouteProfiles(
     Path.GetFullPath(profileDirectory ?? "Routes", AppContext.BaseDirectory)));
@@ -219,6 +220,35 @@ app.MapGet("/api/history/polls", (int? limit, SqlHistoryStore history, Cancellat
 app.MapGet("/api/incidents", (int? limit, SqlHistoryStore history, CancellationToken token) =>
     ReadHistoryAsync(history, () => history.IncidentsAsync(limit ?? 50, token)));
 
+var packageBodyEnabled = builder.Configuration.GetValue<bool>("PackageBody:Enabled");
+app.MapGet("/api/packages/body", async (string channel, string deliveryId, MonitorState state,
+    SqlPackageSource source, IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (!packageBodyEnabled || !IsLocalProfileRequest(context))
+        return Results.Json(new { error = "Просмотр содержимого пакетов отключён или доступен только на сервере." }, statusCode: 403);
+    if (historyReadOnly)
+        return Results.Json(new { error = "Чтение источника отключено." }, statusCode: 503);
+    if (!SqlPackageSource.TryParseId(deliveryId, out var id))
+        return Results.BadRequest(new { error = "Некорректный номер пакета." });
+    if (state.Read().Snapshot?.Channels.Any(item => item.ChannelId == channel) != true)
+        return Results.NotFound(new { error = "Канал отсутствует в каталоге проекта." });
+    try
+    {
+        var result = await source.ReadBodyAsync(channel, id, options.Value.QueryTimeoutSeconds, token);
+        if (result is null)
+            return Results.NotFound(new { error = "Пакет не найден в выбранном канале." });
+        if (result.TooLarge)
+            return Results.Json(new { error = "Содержимое превышает лимит просмотра 2 МиБ." }, statusCode: 413);
+        return Results.Ok(new { result.Body });
+    }
+    catch (SqlException error) when (!token.IsCancellationRequested)
+    {
+        return error.Number is 229 or 230
+            ? Results.Json(new { error = "У службы нет доступа к содержимому пакета." }, statusCode: 403)
+            : Results.Json(new { error = "Не удалось прочитать содержимое пакета." }, statusCode: 503);
+    }
+});
 app.MapGet("/api/packages", async (string channel, string? deliveryId, string? profileCode,
     MonitorState state, RouteProfiles profiles, SqlPackageSource source, IOptions<MonitoringOptions> options,
     HttpContext context, CancellationToken token) =>
@@ -252,6 +282,35 @@ app.MapGet("/api/packages", async (string channel, string? deliveryId, string? p
     catch (SqlException error) { return Results.Json(new { error = $"Ошибка SQL Server ({error.Number})." }, statusCode: 503); }
     catch (SourceConnectionException error) { return Results.Json(new { error = $"Ошибка подключения к SQL Server ({error.SqlNumber})." }, statusCode: 503); }
 });
+var orderTraceMappings = new Dictionary<string, string>(
+    builder.Configuration.GetSection("WorkOrderTrace:ChannelMappings").Get<Dictionary<string, string>>() ?? new(),
+    StringComparer.OrdinalIgnoreCase);
+var orderTraceTables = new Dictionary<string, string>(
+    builder.Configuration.GetSection("WorkOrderTrace:JournalTables").Get<Dictionary<string, string>>() ?? new(),
+    StringComparer.OrdinalIgnoreCase);
+var orderTraceIncoming = new HashSet<string>(
+    builder.Configuration.GetSection("WorkOrderTrace:IncomingChannels").Get<string[]>() ?? [],
+    StringComparer.OrdinalIgnoreCase);
+app.MapGet("/api/work-orders/trace", async (string wono, MonitorState state, SqlGenerationSource source,
+    IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    wono = wono.Trim();
+    if (wono.Length is 0 or > 100)
+        return Results.BadRequest(new { error = "Введите номер наряда длиной до 100 символов." });
+    var snapshot = state.Read().Snapshot;
+    if (snapshot is null)
+        return Results.Json(new { error = "Каталог каналов пока недоступен." }, statusCode: 503);
+    var channels = snapshot.Channels.Where(channel => channel.Direction == "outgoing" ||
+        (channel.Direction == "incoming" && orderTraceIncoming.Any(configured => SameChannel(configured, channel.ChannelId))))
+        .Select(channel => (channel.ChannelId, Incoming: channel.Direction == "incoming")).ToArray();
+    try { return Results.Ok(await source.TraceOrderAsync(wono, channels, orderTraceMappings, orderTraceTables, options.Value.QueryTimeoutSeconds, token)); }
+    catch (SqlException error)
+    {
+        return Results.Json(new { error = $"Не удалось прочитать наряд. Ошибка SQL Server ({error.Number})." }, statusCode: 503);
+    }
+});
+
 app.MapGet("/api/generation/{channel}", async (string channel, MonitorState state, SqlGenerationSource source,
     IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
 {

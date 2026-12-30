@@ -1,3 +1,4 @@
+import { WorkOrderTrace } from "./work-order"
 import { Generation, RouteDiagnostics } from "./diagnostics"
 import { ChannelSettings, History } from "./operations"
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -248,6 +249,7 @@ const navigation = [
   ["overview", "Мониторинг", Activity],
   ["channels", "Каналы", Network],
   ["coverage", "Полнота обмена", Database],
+  ["work-order", "Проверка по наряду", Search],
   ["polls", "История опросов", HistoryIcon],
   ["incidents", "Инциденты", TriangleAlert],
   ["settings", "Каналы и правила", Settings2],
@@ -312,7 +314,8 @@ export function App() {
       </nav>
     </aside>
     <main id="main" ref={main} tabIndex={-1}>
-      {page === "coverage" && routeCode ? <RouteDiagnostics key={routeCode} code={routeCode} route={monitor.routes.find(route => route.code === routeCode)} /> :
+      {page === "work-order" ? <WorkOrderTrace /> :
+        page === "coverage" && routeCode ? <RouteDiagnostics key={routeCode} code={routeCode} route={monitor.routes.find(route => route.code === routeCode)} /> :
         page === "channels" && generationChannel ? <Generation key={generationChannel} channel={generationChannel} /> :
         page === "polls" || page === "incidents" ? <History key={page} incidents={page === "incidents"} /> :
         page === "settings" ? <ChannelSettings routes={monitor.routes} channels={monitor.snapshot?.channels ?? []} error={monitor.routeError} /> : <>

@@ -75,7 +75,19 @@ export function RouteDiagnostics({ code, route }: { code: string; route?: Route 
   </>
 }
 
-type Baseline = { capturedAt: string; lastDeliveryId: string | null; candidates: number | null; sample: string[]; candidateError: string | null }
+export type GenerationBlock = { count: number | null; deliveryIds: string[]; error: string | null }
+
+export function ResolveNeeded({ block }: { block?: GenerationBlock | null }) {
+  if (!block) return null
+  return block.error ? <p className="panel-notice" role="status">{block.error}</p> :
+    block.count ? <div className="panel-notice" role="status">
+      <strong>Выгрузка заблокирована · требуется Resolve</strong>
+      <p>Неразрешённых пакетов с ошибкой: {number(block.count)}. Пакеты: {block.deliveryIds.join(", ")}.</p>
+      <p>Проверьте ошибку в Datagram Resolver. После Resolve и Save All повторите проверку.</p>
+    </div> : null
+}
+
+type Baseline = { capturedAt: string; lastDeliveryId: string | null; candidates: number | null; sample: string[]; candidateError: string | null; block?: GenerationBlock | null }
 type Observation = { checkedAt: string; newPackages: number; packages: { deliveryId: string; created: string }[] }
 
 export function Generation({ channel }: { channel: string }) {
@@ -125,6 +137,7 @@ export function Generation({ channel }: { channel: string }) {
       {busy && <p className="panel-notice" role="status">Чтение SQL…</p>}
       {error && <p className="panel-notice" role="alert">{error}</p>}
       {baseline && <>
+        <ResolveNeeded block={baseline.block} />
         <CardHeader><div>
           <p>Кандидатов на выгрузку · {baseline.candidates == null ? "Не проверено" : number(baseline.candidates)}</p>
           <p>Исходный DeliveryID · {baseline.lastDeliveryId ?? "Пакетов ещё не было"} · Снято {databaseTime(baseline.capturedAt)}</p>

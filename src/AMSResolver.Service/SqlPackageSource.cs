@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace AMSResolver.Service;
 
+public sealed record PackageBody(string? Body, bool TooLarge);
 public sealed record PackageEntry(string DeliveryId, DateTime Created, DateTime? Launched,
     DateTime? Completed, bool HasError);
 public sealed record PackageLine(string? Event, string? Item, string? Document, bool HasError);
@@ -13,6 +14,29 @@ public sealed class SqlPackageSource(string connectionString)
 {
     internal static bool TryParseId(string? value, out decimal id) =>
         decimal.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
+
+    public async Task<PackageBody?> ReadBodyAsync(string channel, decimal id, int timeout, CancellationToken token)
+    {
+        const string sql = """
+            SELECT CASE WHEN DATALENGTH(body.Text) <= 2097152 THEN body.Text END,
+                   CAST(CASE WHEN DATALENGTH(body.Text) > 2097152 THEN 1 ELSE 0 END AS bit)
+            FROM web.Delivery AS p
+            CROSS APPLY (SELECT CONVERT(nvarchar(max), p.Body1) AS Text) AS body
+            WHERE p.ChannelID = @channel AND p.DeliveryID = @delivery;
+            """;
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(token);
+        await using var command = new SqlCommand(sql, connection) { CommandTimeout = timeout };
+        command.Parameters.Add("@channel", SqlDbType.NVarChar, 100).Value = channel;
+        var delivery = command.Parameters.Add("@delivery", SqlDbType.Decimal);
+        delivery.Precision = 29;
+        delivery.Scale = 0;
+        delivery.Value = id;
+        await using var rows = await command.ExecuteReaderAsync(token);
+        return await rows.ReadAsync(token)
+            ? new(rows.IsDBNull(0) ? null : rows.GetString(0), rows.GetBoolean(1))
+            : null;
+    }
 
     public async Task<IReadOnlyList<PackageEntry>> ReadAsync(string channel, decimal? id,
         int timeout, CancellationToken token)

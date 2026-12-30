@@ -6,12 +6,13 @@ using Microsoft.Data.SqlClient;
 namespace AMSResolver.Service;
 
 public sealed record GenerationBaseline(DateTime CapturedAt, string? LastDeliveryId,
-    long? Candidates, IReadOnlyList<string> Sample, string? CandidateError);
+    long? Candidates, IReadOnlyList<string> Sample, string? CandidateError, GenerationBlock? Block);
+public sealed record GenerationBlock(long? Count, IReadOnlyList<string> DeliveryIds, string? Error);
 public sealed record NewDelivery(string DeliveryId, DateTime Created);
 public sealed record GenerationObservation(DateTime ObservedAt, DateTime CheckedAt,
     long NewPackages, IReadOnlyList<NewDelivery> Packages);
 
-public sealed partial class SqlGenerationSource(string connectionString)
+public sealed partial class SqlGenerationSource(string connectionString, bool checkUnresolvedBlock = false)
 {
     public async Task<GenerationBaseline> CaptureAsync(string channel, int timeout, CancellationToken token)
     {
@@ -74,12 +75,50 @@ public sealed partial class SqlGenerationSource(string connectionString)
         await using var baseline = Command(connection, """
             SELECT SYSDATETIME(), MAX(DeliveryID) FROM web.Delivery WHERE ChannelID=@channel;
             """, channel, timeout);
-        await using var watermark = await baseline.ExecuteReaderAsync(token);
-        await watermark.ReadAsync(token);
-        var latest = watermark.IsDBNull(1) ? null :
-            Convert.ToString(watermark.GetValue(1), CultureInfo.InvariantCulture);
-        return new(watermark.GetDateTime(0), latest, count, sample, candidateError);
+        DateTime capturedAt;
+        string? latest;
+        await using (var watermark = await baseline.ExecuteReaderAsync(token))
+        {
+            await watermark.ReadAsync(token);
+            capturedAt = watermark.GetDateTime(0);
+            latest = watermark.IsDBNull(1) ? null :
+                Convert.ToString(watermark.GetValue(1), CultureInfo.InvariantCulture);
+        }
+        var block = await ReadBlockAsync(connection, channel, timeout, token);
+        return new(capturedAt, latest, count, sample, candidateError, block);
     }
+
+    private async Task<GenerationBlock?> ReadBlockAsync(SqlConnection connection, string channel, int timeout, CancellationToken token)
+    {
+        if (!checkUnresolvedBlock)
+            return null;
+
+        var ids = new List<string>();
+        long count = 0;
+        try
+        {
+            await using var query = Command(connection, """
+                SELECT TOP (10) DeliveryID, COUNT_BIG(*) OVER ()
+                FROM web.Delivery
+                WHERE ChannelID = @channel
+                  AND IsResolved = 0 AND ConfirmationResolved IS NULL
+                  AND (LocalException IS NOT NULL OR ErrText IS NOT NULL)
+                ORDER BY DeliveryID;
+                """, channel, timeout);
+            await using var rows = await query.ExecuteReaderAsync(token);
+            while (await rows.ReadAsync(token))
+            {
+                ids.Add(Convert.ToString(rows.GetValue(0), CultureInfo.InvariantCulture)!);
+                count = rows.GetInt64(1);
+            }
+            return new(count, ids, null);
+        }
+        catch (SqlException error) when (!token.IsCancellationRequested)
+        {
+            return new(null, [], $"Не удалось проверить блокировку выгрузки (SQL {error.Number}).");
+        }
+    }
+
 
     public async Task<GenerationObservation> ObserveAsync(string channel, decimal? baselineId,
         DateTime capturedAt, DateTime launchAt, int timeout, CancellationToken token)
