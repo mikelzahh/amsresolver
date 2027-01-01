@@ -1,8 +1,62 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowRight, BookOpen, CheckCircle2, ClipboardList, HelpCircle, Wrench, X } from "lucide-react"
+import { ArrowRight, BookOpen, Check, CheckCircle2, ClipboardList, Copy, FileCode2, HelpCircle, Wrench, X } from "lucide-react"
 import { Badge, Button, CardHeader, Table } from "./ui"
 
-type HelpTab = "start" | "playbooks" | "cheatsheet" | "glossary"
+type HelpTab = "start" | "playbooks" | "cheatsheet" | "coverage-sql" | "glossary"
+
+const coverageSqlTemplate = `-- 1) Быстрый подсчёт для круговой диаграммы (@SummaryOnly = 1)
+WITH SourceRows AS (
+    SELECT d.DocID AS ItemID,
+           d.CreatedDate AS SourceDate,
+           d.DocNumber AS WONo,
+           CASE
+               WHEN d.StatusID <> 2 THEN N'Документ не утверждён'
+               WHEN d.OrgGUID IS NULL THEN N'У организации не заполнен GUID'
+           END AS BlockReason
+    FROM amos.MyDocumentTable AS d
+    WHERE d.CreatedDate >= @From AND d.CreatedDate < @To
+),
+Delivered AS (
+    SELECT DISTINCT itemID AS ItemID FROM {{WebTable}}
+)
+SELECT
+    CASE WHEN @SummaryOnly = 1 THEN COUNT_BIG(*) ELSE 0 END AS Eligible,
+    CASE WHEN @SummaryOnly = 1 THEN COUNT_BIG(w.ItemID) ELSE 0 END AS InWeb
+FROM SourceRows AS src
+LEFT JOIN Delivered AS w ON w.ItemID = src.ItemID
+WHERE @SummaryOnly = 1;
+
+IF @SummaryOnly = 1 RETURN;
+
+-- 2) Детализация пропусков для кнопки «Причины» (@SummaryOnly = 0)
+WITH SourceRows AS (
+    SELECT d.DocID AS ItemID,
+           d.CreatedDate AS SourceDate,
+           d.DocNumber AS WONo,
+           CASE
+               WHEN d.StatusID <> 2 THEN N'Документ не утверждён'
+               WHEN d.OrgGUID IS NULL THEN N'У организации не заполнен GUID'
+           END AS BlockReason
+    FROM amos.MyDocumentTable AS d
+    WHERE d.CreatedDate >= @From AND d.CreatedDate < @To
+),
+Delivered AS (
+    SELECT DISTINCT itemID AS ItemID FROM {{WebTable}}
+),
+Missing AS (
+    SELECT src.*
+    FROM SourceRows AS src
+    LEFT JOIN Delivered AS w ON w.ItemID = src.ItemID
+    WHERE w.ItemID IS NULL
+)
+SELECT TOP (200)
+       WONo,
+       ItemID,
+       SourceDate,
+       COALESCE(BlockReason, N'Условия выполнены — ожидает выгрузки Datagram') AS Reason,
+       COUNT_BIG(*) OVER () AS Total
+FROM Missing
+ORDER BY SourceDate DESC, ItemID DESC;`
 
 const dailySteps = [
   {
@@ -148,8 +202,26 @@ const glossary = [
 export function HelpDialog({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, setTab] = useState<HelpTab>("start")
+  const [copiedSql, setCopiedSql] = useState(false)
 
   useEffect(() => { dialog.current?.showModal() }, [])
+
+  async function copySqlTemplate() {
+    try {
+      await navigator.clipboard.writeText(coverageSqlTemplate)
+    } catch {
+      const area = document.createElement("textarea")
+      area.value = coverageSqlTemplate
+      area.style.position = "fixed"
+      area.style.opacity = "0"
+      document.body.appendChild(area)
+      area.select()
+      document.execCommand("copy")
+      document.body.removeChild(area)
+    }
+    setCopiedSql(true)
+    window.setTimeout(() => setCopiedSql(false), 1800)
+  }
 
   return <dialog ref={dialog} onClose={close} className="package-body-dialog help-dialog-wide" aria-labelledby="help-dialog-title">
     <CardHeader>
@@ -178,6 +250,11 @@ export function HelpDialog({ close }: { close: () => void }) {
           className={tab === "cheatsheet" ? "seg-tab seg-tab-active" : "seg-tab"}
           onClick={() => setTab("cheatsheet")}>
           <ClipboardList size={14} aria-hidden="true" /> Шпаргалка по ошибкам
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "coverage-sql"}
+          className={tab === "coverage-sql" ? "seg-tab seg-tab-active" : "seg-tab"}
+          onClick={() => setTab("coverage-sql")}>
+          <FileCode2 size={14} aria-hidden="true" /> Настройка полноты и SQL
         </button>
         <button type="button" role="tab" aria-selected={tab === "glossary"}
           className={tab === "glossary" ? "seg-tab seg-tab-active" : "seg-tab"}
@@ -244,6 +321,59 @@ export function HelpDialog({ close }: { close: () => void }) {
           </tbody>
         </Table>
       </section>}
+
+      {tab === "coverage-sql" && <>
+        <section>
+          <h3 className="section-title">Чем отличаются режимы раздела «Полнота обмена»</h3>
+          <Table aria-label="Сравнение режимов полноты обмена" className="delivery-errors-table data-table-compact stacked">
+            <thead>
+              <tr>
+                <th>Режим</th>
+                <th>Что проверяет</th>
+                <th>Когда выбирать</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Режим"><strong>Вьюха БД (<code>view</code>)</strong></td>
+                <td data-label="Что проверяет">Всё ли, что уже попало во вьюху <code>web.v*</code>, успешно выгружено в таблицу <code>web.*</code>. Если запись отсеялась <code>WHERE</code>-условием самой вьюхи — здесь она не попадёт в пропуски.</td>
+                <td data-label="Когда выбирать">По умолчанию на новом проекте: подключается за 10 секунд через «Настройки → Полнота обмена → Найти каналы и вьюхи в БД» без написания SQL.</td>
+              </tr>
+              <tr>
+                <td data-label="Режим"><strong>Пара каналов (<code>channelPair</code>)</strong></td>
+                <td data-label="Что проверяет">По всем ли отправленным документам исходящей таблицы пришёл ответ во входящей таблице по общему ключу (например, <code>id_wo_toir</code>).</td>
+                <td data-label="Когда выбирать">Для связок запрос → ответ между системами.</td>
+              </tr>
+              <tr>
+                <td data-label="Режим"><strong>Внешний SQL-файл (<code>sqlFile</code>)</strong></td>
+                <td data-label="Что проверяет">Сравнивает исходные таблицы <code>amos.*</code> с таблицей <code>web.*</code> и показывает бизнес-причину, почему запись не прошла условия вьюхи (нет GUID, не пройден контроль, не заполнен критерий и т.д.).</td>
+                <td data-label="Когда выбирать">Когда нужен глубокий бизнес-контроль полноты и расшифровка причин отсева до вьюхи.</td>
+              </tr>
+            </tbody>
+          </Table>
+        </section>
+
+        <section>
+          <h3 className="section-title">Как написать свой SQL-файл (<code>Routes/coverage/*.sql</code>)</h3>
+          <p className="cell-note" style={{ marginBottom: 8 }}>
+            Сохраните файл в папке <code>Routes/coverage/имя.sql</code> на сервере — он сразу появится в списке в разделе{" "}
+            <a href="#/settings?tab=coverage" onClick={() => dialog.current?.close()}>Настройки → Полнота обмена</a> (перезапуск не нужен).
+          </p>
+          <ul className="help-playbook-list" style={{ marginBottom: 10 }}>
+            <li><code>@From</code> и <code>@To</code> (<code>datetime2</code>) — границы выбранного месяца (<code>@To</code> не включается).</li>
+            <li><code>@SummaryOnly = 1</code> — вернуть 1 строку с 2 колонками: <code>Eligible</code> (ожидалось) и <code>InWeb</code> (выгружено).</li>
+            <li><code>@SummaryOnly = 0</code> — вернуть до 200 строк пропусков с 5 колонками: <code>WONo</code>, <code>ItemID</code>, <code>SourceDate</code>, <code>Reason</code>, <code>Total</code>.</li>
+            <li><code>{"{{WebTable}}"}</code> — автоматически заменяется на таблицу выгрузки карточки (<code>[web].[...]</code>).</li>
+          </ul>
+          <div className="analytics-controls" style={{ marginBottom: 8 }}>
+            <Button variant="ghost" onClick={() => void copySqlTemplate()}>
+              {copiedSql ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              {copiedSql ? "Шаблон скопирован" : "Копировать шаблон SQL"}
+            </Button>
+          </div>
+          <pre className="package-body" style={{ maxHeight: 300, borderRadius: 8, border: "1px solid var(--border)", fontSize: "0.76rem" }}>{coverageSqlTemplate}</pre>
+        </section>
+      </>}
 
       {tab === "glossary" && <>
         <section>
