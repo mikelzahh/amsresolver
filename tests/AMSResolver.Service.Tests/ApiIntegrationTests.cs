@@ -505,4 +505,58 @@ public sealed class ApiIntegrationTests(Xunit.Abstractions.ITestOutputHelper log
         remoteCtx.Request.Headers["X-Forwarded-User"] = "spoofed-admin";
         Assert.Equal("viewer", trustedGuard.ResolveActor(remoteCtx));
     }
+
+    [Fact]
+    public async Task CoverageSettingsEndpoints_SupportCrudPreviewAndOptimisticConcurrency()
+    {
+        var getResp = await client!.GetAsync("/api/coverage-settings");
+        Assert.Equal(HttpStatusCode.OK, getResp.StatusCode);
+        using var getDoc = JsonDocument.Parse(await getResp.Content.ReadAsStringAsync());
+        var revision = getDoc.RootElement.GetProperty("revision").GetString()!;
+        Assert.True(getDoc.RootElement.GetProperty("editable").GetBoolean());
+
+        var newCard = new
+        {
+            key = "218",
+            code = "218",
+            title = "218 · Заявки на ТМЦ",
+            channelId = "218_ORDERFORM-TOIR-GDP",
+            webSchema = "web",
+            webTable = "218_ORDERFORM-TOIR-GDP",
+            viewSchema = "web",
+            viewName = "v218_ORDERFORM-TOIR-GDP",
+            mode = "view",
+            keyColumn = "itemID"
+        };
+
+        var forbidden = await client.PutAsJsonAsync("/api/coverage-settings", new { cards = new[] { newCard }, revision });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var previewReq = new HttpRequestMessage(HttpMethod.Post, "/api/coverage-settings/preview")
+        {
+            Content = JsonContent.Create(new { card = newCard })
+        };
+        previewReq.Headers.Add(AccessGuard.EditHeader, "1");
+        var previewResp = await client.SendAsync(previewReq);
+        Assert.Equal(HttpStatusCode.OK, previewResp.StatusCode);
+        using var previewDoc = JsonDocument.Parse(await previewResp.Content.ReadAsStringAsync());
+        Assert.True(previewDoc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.True(previewDoc.RootElement.GetProperty("sqlSkipped").GetBoolean());
+
+        using var saveReq = new HttpRequestMessage(HttpMethod.Put, "/api/coverage-settings")
+        {
+            Content = JsonContent.Create(new { cards = new[] { newCard }, revision })
+        };
+        saveReq.Headers.Add(AccessGuard.EditHeader, "1");
+        var saveResp = await client.SendAsync(saveReq);
+        Assert.Equal(HttpStatusCode.OK, saveResp.StatusCode);
+
+        using var conflictReq = new HttpRequestMessage(HttpMethod.Put, "/api/coverage-settings")
+        {
+            Content = JsonContent.Create(new { cards = Array.Empty<object>(), revision })
+        };
+        conflictReq.Headers.Add(AccessGuard.EditHeader, "1");
+        var conflictResp = await client.SendAsync(conflictReq);
+        Assert.Equal(HttpStatusCode.Conflict, conflictResp.StatusCode);
+    }
 }

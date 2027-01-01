@@ -95,4 +95,33 @@ public sealed class MonthlyCoverageConfigTests : IDisposable
         Assert.Equal("channelPair", pair.Mode);
         Assert.Equal("402_WORKORDER_TOIR_MES", pair.SourceTable);
     }
+
+    [Fact]
+    public void SaveSettings_SupportsUniversalViewMode_RejectsPathTraversal_AndEnforcesRevision()
+    {
+        var coverage = new SqlMonthlyCoverage("Server=localhost;Database=none;", tempDir);
+        var initial = coverage.ReadSettings();
+
+        var viewCard = new MonthlyCoverageCardSpec(
+            "218", "218", "218 · Заявки на ТМЦ", "218_ORDERFORM-TOIR-GDP",
+            "web", "218_ORDERFORM-TOIR-GDP", "web", "v218_ORDERFORM-TOIR-GDP",
+            "view", KeyColumn: "itemID", DateColumn: "IssuedDate", DocColumn: "wono");
+
+        Assert.True(coverage.SaveSettings([viewCard], initial.Revision, out var nextRev));
+        Assert.NotEqual(initial.Revision, nextRev);
+        Assert.True(File.Exists(Path.Combine(tempDir, "project-routes.marker")));
+
+        var reloaded = coverage.ReadSettings();
+        var saved = Assert.Single(reloaded.Cards);
+        Assert.Equal("view", saved.Mode);
+        Assert.Equal("v218_ORDERFORM-TOIR-GDP", saved.ViewName);
+        Assert.Equal("IssuedDate", saved.DateColumn);
+
+        // Stale revision must be rejected
+        Assert.False(coverage.SaveSettings([], initial.Revision, out _));
+
+        // Path traversal in sqlFile must throw InvalidDataException
+        var badSqlCard = viewCard with { Key = "bad", Mode = "sqlFile", SqlFile = "../secrets.sql" };
+        Assert.Throws<InvalidDataException>(() => coverage.SaveSettings([badSqlCard], nextRev, out _));
+    }
 }

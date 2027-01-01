@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Bell, CalendarClock, MessageSquare, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { ProfileEditor } from "./profile-editor"
+import { CoverageEditor } from "./coverage-editor"
 import { Badge, Button, Card, CardHeader, Input, Select, Table, type Tone } from "./ui"
 import { formatDateTime, key, number, read, write, type Channel, type Route, type TelemetrySnapshot } from "./api"
 import { usePersistedState } from "./use-persisted-state"
@@ -498,7 +499,11 @@ export function History({ initialTab = "incidents", defaultOnlyOpen = false, rou
 }
 
 export function ChannelSettings({ routes, channels, error }: { routes: Route[]; channels: Channel[]; error: string | null }) {
-  const [tab, setTab] = useState<"view" | "edit">("view")
+  const initialTab = (() => {
+    const t = new URLSearchParams(window.location.hash.split("?")[1]).get("tab")
+    return t === "coverage" || t === "edit" || t === "view" ? t : "view"
+  })()
+  const [tab, setTab] = useState<"view" | "edit" | "coverage">(initialTab)
   const [selection, select] = useState("")
   const route = routes.find(item => item.code === selection) ?? routes[0]
   const channel = channels.find(item => route && key(item.channelId) === key(route.channelId))
@@ -517,10 +522,15 @@ export function ChannelSettings({ routes, channels, error }: { routes: Route[]; 
           onClick={() => setTab("edit")}>
           Редактор профилей
         </button>
+        <button type="button" role="tab" aria-selected={tab === "coverage"}
+          className={tab === "coverage" ? "seg-tab seg-tab-active" : "seg-tab"}
+          onClick={() => setTab("coverage")}>
+          Полнота обмена
+        </button>
       </div>
     </div>
 
-    {tab === "view" ? <Card>
+    {tab === "coverage" ? <CoverageEditor /> : tab === "view" ? <Card>
       <CardHeader>
         <div>
           <h2>Параметры профиля маршрута</h2>

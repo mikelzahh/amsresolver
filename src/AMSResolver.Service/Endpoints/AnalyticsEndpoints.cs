@@ -260,6 +260,124 @@ internal static class AnalyticsEndpoints
             }
         });
 
+        app.MapGet("/api/coverage-settings", (SqlMonthlyCoverage coverage, AccessGuard access, HttpContext context) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            try
+            {
+                var settings = coverage.ReadSettings();
+                return Results.Ok(new
+                {
+                    settings.Cards,
+                    settings.Revision,
+                    settings.AvailableSqlFiles,
+                    editable = features.EditProfiles && access.ResolveRole(context) == AccessRole.Admin
+                });
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return Results.Json(new { error = "Не удалось прочитать настройки полноты обмена." }, statusCode: 503);
+            }
+        });
+
+        app.MapGet("/api/coverage-settings/discover", async (SqlMonthlyCoverage coverage, IOptions<MonitoringOptions> options,
+            HttpContext context, CancellationToken token) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (features.HistoryReadOnly)
+                return Results.Json(new { error = "SQL-опрос отключён. Автопоиск вьюх БД недоступен." }, statusCode: 503);
+            try
+            {
+                var pairs = await coverage.DiscoverWebPairsAsync(options.Value.QueryTimeoutSeconds, token);
+                return Results.Ok(new { pairs });
+            }
+            catch (SourceConnectionException error)
+            {
+                return Results.Json(new { error = $"Ошибка подключения к SQL Server ({error.SqlNumber})." }, statusCode: 503);
+            }
+            catch (SqlException error) when (!token.IsCancellationRequested)
+            {
+                return Results.Json(new { error = $"Не удалось прочитать схему web (SQL {error.Number})." }, statusCode: 503);
+            }
+        });
+
+        app.MapPut("/api/coverage-settings", (CoverageSettingsUpdate update, SqlMonthlyCoverage coverage,
+            AccessGuard access, AnalyticsCache cache, HttpContext context) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (!access.CanEditProfiles(context))
+                return Results.StatusCode(403);
+            if (update.Cards is null || string.IsNullOrWhiteSpace(update.Revision))
+                return Results.BadRequest(new { error = "Передайте список карточек и версию настроек (revision)." });
+            try
+            {
+                if (!coverage.SaveSettings(update.Cards, update.Revision, out var newRevision))
+                    return Results.Conflict(new { error = "Настройки полноты обмена изменились в другом окне. Обновите список и повторите сохранение." });
+                return Results.Ok(new { revision = newRevision });
+            }
+            catch (InvalidDataException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (FileNotFoundException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return Results.Json(new { error = "Не удалось сохранить файл monthly-coverage.json." }, statusCode: 503);
+            }
+        });
+
+        app.MapPost("/api/coverage-settings/preview", async (CoveragePreviewRequest request, SqlMonthlyCoverage coverage,
+            MonitorState state, AccessGuard access, IOptions<MonitoringOptions> options, HttpContext context, CancellationToken token) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (!access.CanEditProfiles(context))
+                return Results.StatusCode(403);
+            if (request.Card is null)
+                return Results.BadRequest(new { error = "Укажите параметры карточки для проверки." });
+
+            if (!coverage.TryValidateSpec(request.Card, out var clean, out var validationError))
+                return Results.BadRequest(new { error = validationError });
+
+            if (features.HistoryReadOnly)
+                return Results.Ok(new { ok = true, sqlSkipped = true, message = "Параметры карточки корректны (SQL-опрос отключён)." });
+
+            var now = state.Read().Snapshot?.SqlNow?.DateTime ?? DateTime.Today;
+            var start = new DateTime(now.Year, now.Month, 1);
+            var end = start.AddMonths(1);
+            try
+            {
+                var card = await coverage.PreviewCardAsync(clean, start, end, options.Value.QueryTimeoutSeconds, token);
+                return Results.Ok(new
+                {
+                    ok = card.Error is null,
+                    sqlSkipped = false,
+                    month = start.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
+                    card.Eligible,
+                    card.Sent,
+                    card.Missing,
+                    card.Error
+                });
+            }
+            catch (Exception error) when (error is InvalidDataException or FileNotFoundException)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (SourceConnectionException error)
+            {
+                return Results.Json(new { error = $"Ошибка подключения к SQL Server ({error.SqlNumber})." }, statusCode: 503);
+            }
+            catch (SqlException error) when (!token.IsCancellationRequested)
+            {
+                return Results.Json(new { error = $"Ошибка SQL при проверке карточки ({error.Number})." }, statusCode: 503);
+            }
+        });
+
         return app;
     }
+
+    internal sealed record CoverageSettingsUpdate(MonthlyCoverageCardSpec[]? Cards, string? Revision);
+    internal sealed record CoveragePreviewRequest(MonthlyCoverageCardSpec? Card);
 }

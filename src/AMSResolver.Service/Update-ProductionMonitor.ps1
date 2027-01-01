@@ -141,10 +141,16 @@ try {
         } else {
             New-Item -ItemType Directory -Path $routes | Out-Null
         }
-        Get-ChildItem -LiteralPath $payloadRoutes -File | ForEach-Object {
-            $targetRouteFile = Join-Path $routes $_.Name
+        $payloadRoutesFull = [IO.Path]::GetFullPath($payloadRoutes).TrimEnd('\') + '\'
+        Get-ChildItem -LiteralPath $payloadRoutes -Recurse -File | ForEach-Object {
+            $relRoute = $_.FullName.Substring($payloadRoutesFull.Length)
+            $targetRouteFile = Join-Path $routes $relRoute
             if ($keepProjectRoutes -and $_.Extension -eq '.json' -and (Test-Path -LiteralPath $targetRouteFile -PathType Leaf)) {
                 return
+            }
+            $targetDir = Split-Path -Parent $targetRouteFile
+            if (!(Test-Path -LiteralPath $targetDir -PathType Container)) {
+                New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
             }
             Copy-Item -LiteralPath $_.FullName -Destination $targetRouteFile -Force
         }
@@ -196,8 +202,15 @@ try {
             if ((Get-Service -Name $name).Status -ne 'Stopped') { Stop-Service -Name $name }
             if ($editorConfigCreated) { Remove-Item -LiteralPath $editorConfig }
             if ($routesUpdated -and (Test-Path -LiteralPath $previousRoutes -PathType Container)) {
-                Get-ChildItem -LiteralPath $previousRoutes -File | ForEach-Object {
-                    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $routes $_.Name) -Force
+                $prevRoutesFull = [IO.Path]::GetFullPath($previousRoutes).TrimEnd('\') + '\'
+                Get-ChildItem -LiteralPath $previousRoutes -Recurse -File | ForEach-Object {
+                    $relPrev = $_.FullName.Substring($prevRoutesFull.Length)
+                    $restoreDest = Join-Path $routes $relPrev
+                    $restoreDir = Split-Path -Parent $restoreDest
+                    if (!(Test-Path -LiteralPath $restoreDir -PathType Container)) {
+                        New-Item -ItemType Directory -Path $restoreDir -Force | Out-Null
+                    }
+                    Copy-Item -LiteralPath $_.FullName -Destination $restoreDest -Force
                 }
             }
             if ($monitorInstalled) { Move-Item -LiteralPath $monitor -Destination (Join-Path $backup 'failed-monitor') }

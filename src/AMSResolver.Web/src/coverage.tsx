@@ -220,6 +220,7 @@ export function Coverage({ routes, snapshot, online, routeError }: {
         >
           <RefreshCw size={14} aria-hidden="true" /> {busy ? "Обновление…" : "Обновить"}
         </Button>
+        <a className="ghost-link-button" href="#/settings?tab=coverage">Настроить карточки</a>
         <span className="coverage-period-note">Регистрация документов в обмене · приём проверяется отдельно</span>
       </div>
 

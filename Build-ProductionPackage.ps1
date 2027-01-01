@@ -88,7 +88,8 @@ $required = @(
     'payload/appsettings.json',
     'payload/Routes/routes.json',
     'payload/Routes/monthly-coverage.json',
-    'payload/Routes/reference-catalog.json'
+    'payload/Routes/reference-catalog.json',
+    'payload/Routes/coverage/217-workorder.sql'
 )
 
 $archive = [System.IO.Compression.ZipFile]::OpenRead($OutputZip)

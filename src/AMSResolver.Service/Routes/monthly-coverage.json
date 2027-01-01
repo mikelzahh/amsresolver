@@ -8,7 +8,8 @@
     "webTable": "217_WORKORDER-TOIR-GDP",
     "viewSchema": "web",
     "viewName": "v217_WORKORDER-TOIR-GDP",
-    "mode": "workOrder"
+    "mode": "sqlFile",
+    "sqlFile": "coverage/217-workorder.sql"
   },
   {
     "key": "217:closed",
@@ -19,7 +20,8 @@
     "webTable": "217_WORKORDER-TOIR-GDP",
     "viewSchema": "web",
     "viewName": "v217_WORKORDER-TOIR-GDP",
-    "mode": "workOrderClosed"
+    "mode": "sqlFile",
+    "sqlFile": "coverage/217-workorder-closed.sql"
   },
   {
     "key": "219",
@@ -30,7 +32,8 @@
     "webTable": "219_TMCUSED-TOIR-GDP",
     "viewSchema": "web",
     "viewName": "v219_TMCUSED-TOIR-GDP",
-    "mode": "material"
+    "mode": "sqlFile",
+    "sqlFile": "coverage/219-material.sql"
   },
   {
     "key": "220",
@@ -41,7 +44,8 @@
     "webTable": "220_LOGDISCIPLINE-TOIR-GDP",
     "viewSchema": "web",
     "viewName": "v220_LOGDISCIPLINE-TOIR-GDP",
-    "mode": "labor"
+    "mode": "sqlFile",
+    "sqlFile": "coverage/220-labor.sql"
   },
   {
     "key": "502:altan",
@@ -52,6 +56,10 @@
     "webTable": "503_WORKSHIFTREPORT-ALTAN-TOIR",
     "viewSchema": "web",
     "viewName": null,
-    "mode": "altanPair"
+    "mode": "channelPair",
+    "sourceSchema": "web",
+    "sourceTable": "502_WORKORDER-TOIR-ALTAN",
+    "keyColumn": "id_wo_toir",
+    "docColumn": "wono"
   }
 ]
