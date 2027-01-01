@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { configureClock, read, type ChannelCatalogEntry, type ChannelResult, type Route, type Snapshot, type Status } from "./api"
-import { setChannelCatalog } from "./labels"
+import { setChannelCatalog, setUseLegacyFallback } from "./labels"
 
 const MIN_POLL_MS = 10000
 const MAX_POLL_MS = 30000
@@ -69,6 +69,7 @@ export function useMonitor() {
       setApi(service.status === "fulfilled")
       if (service.status === "fulfilled") {
         setStatus(service.value)
+        setUseLegacyFallback(!service.value.customCatalog)
         if (service.value.pollSeconds && service.value.pollSeconds > 0) {
           setPollSeconds(service.value.pollSeconds)
           activePollMs = Math.min(MAX_POLL_MS, Math.max(MIN_POLL_MS, Math.round((service.value.pollSeconds * 1000) / 4)))

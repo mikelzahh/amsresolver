@@ -36,7 +36,8 @@ public sealed partial class SqlPackageSource
     }
 
     public async Task<DeliveryErrorsPage> ReadErrorsAsync(string? channel, decimal? before, int timeout, CancellationToken token,
-        DateTime? monthStart = null, DateTime? monthEnd = null, int? days = null, bool openOnly = false, decimal[]? ids = null)
+        DateTime? monthStart = null, DateTime? monthEnd = null, int? days = null, bool openOnly = false, decimal[]? ids = null,
+        IReadOnlyList<string>? movementEvidenceChannels = null)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(token);
@@ -86,16 +87,27 @@ public sealed partial class SqlPackageSource
             packages.RemoveAt(40);
             next = packages[^1].DeliveryId;
         }
-        await EnrichLineErrorsAsync(connection, packages, timeout, token);
-        var channel216 = packages.Where(p => MonitoringOptions.SameChannel(p.ChannelId, "216_SPAREPARTLOG_GDP_TOIR"))
-            .Select(p => decimal.Parse(p.DeliveryId, CultureInfo.InvariantCulture)).ToArray();
-        if (channel216.Length == 0)
+        await EnrichLineErrorsAsync(connection, packages, movementEvidenceChannels, timeout, token);
+        var movementPackages = packages
+            .Where(p => PackageRetrySql.RequiresMovementEvidence(p.ChannelId, movementEvidenceChannels))
+            .GroupBy(p => p.ChannelId, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (movementPackages.Length == 0)
             return new(packages, [], next, null);
 
-        try { return new(packages, await ReadSparePartEvidenceAsync(connection, channel216, timeout, token), next, null); }
+        try
+        {
+            var allEvidence = new List<DeliveryErrorRow>();
+            foreach (var grp in movementPackages)
+            {
+                var grpIds = grp.Select(p => decimal.Parse(p.DeliveryId, CultureInfo.InvariantCulture)).ToArray();
+                allEvidence.AddRange(await ReadSparePartEvidenceAsync(connection, grp.Key, grpIds, timeout, token));
+            }
+            return new(packages, allEvidence, next, null);
+        }
         catch (SqlException error) when (!token.IsCancellationRequested)
         {
-            return new(packages, [], next, $"Проверка загрузки по каналу 216 недоступна (SQL {error.Number}).");
+            return new(packages, [], next, $"Проверка загрузки движений ТМЦ в AMOS недоступна (SQL {error.Number}).");
         }
     }
 
@@ -169,7 +181,7 @@ public sealed partial class SqlPackageSource
     }
 
     private static async Task EnrichLineErrorsAsync(SqlConnection connection,
-        List<DeliveryErrorEntry> packages, int timeout, CancellationToken token)
+        List<DeliveryErrorEntry> packages, IReadOnlyList<string>? movementEvidenceChannels, int timeout, CancellationToken token)
     {
         if (packages.Count == 0) return;
 
@@ -277,7 +289,7 @@ public sealed partial class SqlPackageSource
                     packages[index] = package with { LineNotice = $"Не удалось прочитать ошибки строк (SQL {error.Number})." };
             }
 
-            if (!PackageRetrySql.RequiresMovementEvidence(group.Key) && columns.KeyColumn is { } keyCol)
+            if (!PackageRetrySql.RequiresMovementEvidence(group.Key, movementEvidenceChannels) && columns.KeyColumn is { } keyCol)
             {
                 await using var retryQuery = new SqlCommand(
                     PackageRetrySql.MatchWholePackage(table, keyCol, columns.Local, columns.Remote, ids),
@@ -311,23 +323,50 @@ public sealed partial class SqlPackageSource
     }
 
     internal static async Task<IReadOnlyList<DeliveryErrorRow>> ReadSparePartEvidenceAsync(
-        SqlConnection connection, decimal[] ids, int timeout, CancellationToken token)
+        SqlConnection connection, string channelId, decimal[] ids, int timeout, CancellationToken token)
     {
+        string? tableName = null;
+        await using (var tableCmd = new SqlCommand("""
+            SELECT t.name
+            FROM sys.tables AS t
+            JOIN sys.schemas AS s ON s.schema_id = t.schema_id AND s.name = N'web'
+            """, connection) { CommandTimeout = timeout })
+        await using (var tr = await tableCmd.ExecuteReaderAsync(token))
+        {
+            var candidates = new List<string>();
+            while (await tr.ReadAsync(token))
+            {
+                var name = tr.GetString(0);
+                if (string.Equals(name, channelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    tableName = name;
+                    break;
+                }
+                if (MonitoringOptions.SameChannel(name, channelId))
+                    candidates.Add(name);
+            }
+            if (tableName is null && candidates.Count == 1)
+                tableName = candidates[0];
+        }
+        if (tableName is null)
+            return [];
+
+        var quotedTable = "web.[" + tableName.Replace("]", "]]", StringComparison.Ordinal) + "]";
         var parameters = string.Join(", ", ids.Select((_, index) => $"@id{index}"));
         await using var query = new SqlCommand($"""
             SELECT o.DeliveryID, o.itemID, g.ExpectedGuid, n.DeliveryID,
                 CAST(CASE WHEN s.[GUID] IS NULL THEN 0 ELSE 1 END AS bit)
-            FROM web.[216_SPAREPARTLOG-GDP-TOIR] AS o
+            FROM {quotedTable} AS o
             CROSS APPLY (SELECT TRY_CONVERT(uniqueidentifier,
                 RIGHT(RTRIM(CONVERT(nvarchar(max), o.LocalException)), 36)) AS ExpectedGuid) AS g
             OUTER APPLY (SELECT TOP (1) [GUID] FROM amos.SparePartLog WHERE [GUID] = g.ExpectedGuid) AS s
             OUTER APPLY (
                 SELECT TOP (1) p.DeliveryID
-                FROM web.[216_SPAREPARTLOG-GDP-TOIR] AS r
+                FROM {quotedTable} AS r
                 JOIN web.Delivery AS p ON p.DeliveryID = r.DeliveryID
                 WHERE s.[GUID] IS NOT NULL AND o.recorder_guid = g.ExpectedGuid
                   AND r.recorder_guid = o.recorder_guid AND r.recorder_type = o.recorder_type
-                  AND p.ChannelID IN (N'216_SPAREPARTLOG_GDP_TOIR', N'216_SPAREPARTLOG-GDP-TOIR')
+                  AND REPLACE(p.ChannelID, N'-', N'_') = REPLACE(@channelId, N'-', N'_')
                   AND p.DeliveryID > o.DeliveryID AND p.Completed IS NOT NULL AND p.Hided IS NULL
                   AND NULLIF(LTRIM(RTRIM(p.LocalException)), N'') IS NULL
                   AND NULLIF(LTRIM(RTRIM(p.ErrText)), N'') IS NULL
@@ -348,6 +387,7 @@ public sealed partial class SqlPackageSource
               AND CONVERT(nvarchar(max), o.LocalException) LIKE N'%Пустой массив tor%SparePartLog%'
             ORDER BY o.DeliveryID, o.itemID;
             """, connection) { CommandTimeout = timeout };
+        query.Parameters.Add("@channelId", SqlDbType.NVarChar, 100).Value = channelId;
         for (var index = 0; index < ids.Length; index++)
             AddErrorId(query, $"@id{index}", ids[index]);
         var findings = new List<DeliveryErrorRow>();

@@ -65,4 +65,34 @@ public sealed class MonthlyCoverageConfigTests : IDisposable
         Assert.Single(specs);
         Assert.Equal("custom-217", specs[0].Key);
     }
+
+    [Fact]
+    public void LoadSpecs_HonorsExplicitEmptyArray_AndSupportsGenericChannelPair()
+    {
+        File.WriteAllText(Path.Combine(tempDir, "monthly-coverage.json"), "[]");
+        var emptyCoverage = new SqlMonthlyCoverage("Server=localhost;Database=none;", tempDir);
+        Assert.Empty(emptyCoverage.LoadSpecs());
+
+        File.WriteAllText(Path.Combine(tempDir, "monthly-coverage.json"), """
+            [
+              {
+                "key": "402:mes",
+                "code": "402",
+                "title": "402 → 403 · Наряды MES",
+                "channelId": "402_WORKORDER_TOIR_MES",
+                "webSchema": "web",
+                "webTable": "403_REPORT_MES_TOIR",
+                "viewSchema": "web",
+                "viewName": null,
+                "mode": "channelPair",
+                "sourceSchema": "web",
+                "sourceTable": "402_WORKORDER_TOIR_MES"
+              }
+            ]
+            """);
+        var pairSpecs = emptyCoverage.LoadSpecs();
+        var pair = Assert.Single(pairSpecs);
+        Assert.Equal("channelPair", pair.Mode);
+        Assert.Equal("402_WORKORDER_TOIR_MES", pair.SourceTable);
+    }
 }

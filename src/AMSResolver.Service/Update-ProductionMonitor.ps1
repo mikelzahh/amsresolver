@@ -1,27 +1,40 @@
-param([switch]$EnableProfileEditing)
+param(
+    [switch]$EnableProfileEditing,
+    [switch]$PreserveRoutes,
+    [switch]$ForceOverwriteRoutes,
+    [string]$TargetComputer = '',
+    [string]$ServiceName = 'AMSResolver',
+    [string]$InstallDir = 'C:\AMSResolver',
+    [string]$ConfigDir = 'C:\ProgramData\AMSResolver-Production',
+    [int]$Port = 8799
+)
 
 $ErrorActionPreference = 'Stop'
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as Administrator.' }
-if ($env:COMPUTERNAME -ne 'ALD-MRO-PROD') { throw 'Run this updater on ALD-MRO-PROD.' }
+if ($TargetComputer -and $env:COMPUTERNAME -ine $TargetComputer) {
+    throw "Run this updater on '$TargetComputer' (current host: '$env:COMPUTERNAME')."
+}
 
-$name = 'AMSResolver'
-$install = 'C:\AMSResolver'
-$url = 'http://127.0.0.1:8799'
+$name = $ServiceName
+$install = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+$expectedExe = Join-Path $install 'AMSResolver.Service.exe'
+$escapedExe = [regex]::Escape($expectedExe)
+$url = "http://127.0.0.1:$Port"
+
 $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
 if (!$service -or $service.State -ne 'Running' -or
-    $service.PathName -notmatch '^(?:"C:\\AMSResolver\\AMSResolver\.Service\.exe"|C:\\AMSResolver\\AMSResolver\.Service\.exe)(?:\s|$)') {
-    throw 'Expected the running AMSResolver service installed in C:\AMSResolver.'
+    $service.PathName -notmatch "^(?:`"$escapedExe`"|$escapedExe)(?:\s|$)") {
+    throw "Expected the running '$name' service installed in '$install'."
 }
-$listener = Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort 8799 -State Listen
-if ($listener.OwningProcess -ne $service.ProcessId) { throw 'Port 8799 does not belong to the AMSResolver service.' }
+$listener = Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $Port -State Listen
+if ($listener.OwningProcess -ne $service.ProcessId) { throw "Port $Port does not belong to the '$name' service." }
 $before = Invoke-RestMethod "$url/api/status" -TimeoutSec 5
 if (!$before.sourcePollingEnabled -or !$before.lastSuccess -or $before.error) {
     throw 'The current service does not have a successful SQL poll. Deployment stopped before making changes.'
 }
 
 $payload = Join-Path $PSScriptRoot 'payload'
-$dll = Join-Path $install 'AMSResolver.Service.dll'
 $monitor = Join-Path $install 'monitor'
 $routes = Join-Path $install 'Routes'
 $payloadRoutes = Join-Path $payload 'Routes'
@@ -39,14 +52,18 @@ if (!(Test-Path -LiteralPath (Join-Path $payload 'monitor/index.html') -PathType
     throw 'The React client is missing from this package.'
 }
 
-$editorConfig = 'C:\ProgramData\AMSResolver-Production\appsettings.Production.json'
+$escapedConfigDir = [regex]::Escape([IO.Path]::GetFullPath($ConfigDir).TrimEnd('\'))
+$editorConfig = Join-Path $ConfigDir 'appsettings.Production.json'
 if ($EnableProfileEditing) {
-    if ($service.PathName -notmatch '--contentRoot\s+"C:\\ProgramData\\AMSResolver-Production"\s+--environment\s+Production(?:\s|$)') {
+    if ($service.PathName -notmatch "--contentRoot\s+`"$escapedConfigDir`"\s+--environment\s+Production(?:\s|$)") {
         throw 'Unexpected production configuration directory or environment.'
     }
     if (Test-Path -LiteralPath $editorConfig) { throw "Editor setting must be merged by an administrator: $editorConfig" }
 }
 $editorConfigCreated = $false
+
+$hasCustomRoutesMarker = Test-Path -LiteralPath (Join-Path $routes 'project-routes.marker') -PathType Leaf
+$keepProjectRoutes = ($PreserveRoutes -or $hasCustomRoutesMarker) -and (-not $ForceOverwriteRoutes)
 
 $stamp = [guid]::NewGuid().ToString('N')
 $backup = Join-Path $install ("backup-react-" + $stamp)
@@ -86,11 +103,11 @@ foreach ($item in $runtimeCandidates) {
             Copy-Item -LiteralPath $dest -Destination $bakPath -Force
         }
         $changedRuntime += [PSCustomObject]@{
-            RelPath   = $rel
-            Source    = $item.FullName
-            Dest      = $dest
-            Backup    = $bakPath
-            Existed   = $existed
+            RelPath = $rel
+            Source  = $item.FullName
+            Dest    = $dest
+            Backup  = $bakPath
+            Existed = $existed
         }
     }
 }
@@ -125,7 +142,11 @@ try {
             New-Item -ItemType Directory -Path $routes | Out-Null
         }
         Get-ChildItem -LiteralPath $payloadRoutes -File | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $routes $_.Name) -Force
+            $targetRouteFile = Join-Path $routes $_.Name
+            if ($keepProjectRoutes -and $_.Extension -eq '.json' -and (Test-Path -LiteralPath $targetRouteFile -PathType Leaf)) {
+                return
+            }
+            Copy-Item -LiteralPath $_.FullName -Destination $targetRouteFile -Force
         }
         $routesUpdated = $true
     }
@@ -165,6 +186,7 @@ try {
     } while ((Get-Date) -lt $deadline)
     if (!$ready) { throw 'The new monitor did not pass the SQL poll and HTTP readiness checks.' }
     Write-Output "AMSResolver is ready: $url/monitor/"
+    if ($keepProjectRoutes) { Write-Output "Project-specific Routes/*.json were preserved." }
     Write-Output "Backup directory: $backup"
     $ready | Select-Object version, commit, lastSuccess, sourcePollingEnabled, historyConfigured, error, datagram
 } catch {

@@ -39,7 +39,8 @@ internal static class PackageEndpoints
                     : null;
                 var page = selection?.Total == 0 || selection?.Ids.Length == 0 ? new DeliveryErrorsPage([], [], null, null) :
                     await source.ReadErrorsAsync(channel, cursor, options.Value.QueryTimeoutSeconds, token,
-                        period.Start, period.End, period.Days, openOnly == true, selection?.Ids);
+                        period.Start, period.End, period.Days, openOnly == true, selection?.Ids,
+                        options.Value.MovementEvidenceChannels);
                 var enriched = page.Packages.Select(pkg =>
                     manual.ContainsKey(ResolvedErrorsStore.MakeKey("package", pkg.DeliveryId))
                         ? pkg with { ManuallyResolved = true }

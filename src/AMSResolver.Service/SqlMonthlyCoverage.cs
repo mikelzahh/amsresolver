@@ -14,7 +14,8 @@ public sealed record MonthlyCoverageCard(
     long Eligible,
     long Sent,
     long Missing,
-    string? Error);
+    string? Error,
+    string Mode = "workOrder");
 
 public sealed record MonthlyCoverageResult(
     string Month,
@@ -47,7 +48,9 @@ public sealed record MonthlyCoverageCardSpec(
     string WebTable,
     string? ViewSchema,
     string? ViewName,
-    string Mode);
+    string Mode,
+    string? SourceSchema = null,
+    string? SourceTable = null);
 
 public sealed class CoverageRulesOptions
 {
@@ -102,8 +105,10 @@ public sealed partial class SqlMonthlyCoverage(
         try
         {
             var raw = JsonSerializer.Deserialize<MonthlyCoverageCardSpec[]>(File.ReadAllText(configPath), JsonOptions);
-            if (raw is null || raw.Length == 0)
+            if (raw is null)
                 return DefaultSpecs;
+            if (raw.Length == 0)
+                return [];
 
             var valid = new List<MonthlyCoverageCardSpec>(raw.Length);
             foreach (var item in raw)
@@ -112,7 +117,7 @@ public sealed partial class SqlMonthlyCoverage(
                     continue;
                 valid.Add(item);
             }
-            return valid.Count > 0 ? valid : DefaultSpecs;
+            return valid;
         }
         catch
         {
@@ -135,7 +140,14 @@ public sealed partial class SqlMonthlyCoverage(
             (!SafeIdentifier().IsMatch(spec.ViewSchema ?? "web") || !SafeIdentifier().IsMatch(spec.ViewName)))
             return false;
 
-        return spec.Mode is "workOrder" or "workOrderClosed" or "material" or "labor" or "altanPair";
+        if (!string.IsNullOrEmpty(spec.SourceTable) &&
+            (!SafeIdentifier().IsMatch(spec.SourceSchema ?? spec.WebSchema ?? "web") || !SafeIdentifier().IsMatch(spec.SourceTable)))
+            return false;
+
+        if (spec.Mode is "altanPair" or "channelPair" && string.IsNullOrEmpty(spec.SourceTable) && !SafeIdentifier().IsMatch(spec.ChannelId))
+            return false;
+
+        return spec.Mode is "workOrder" or "workOrderClosed" or "material" or "labor" or "altanPair" or "channelPair";
     }
 
     private static string QualifyTable(string schema, string name) => $"[{schema}].[{name}]";
@@ -152,20 +164,20 @@ public sealed partial class SqlMonthlyCoverage(
         {
             try
             {
-                cards.Add(await ExecuteCoverageCardAsync(connection, spec, monthStart, monthEnd, timeoutSeconds, excludeNo1C: true, token));
+                cards.Add(await ExecuteCoverageCardAsync(connection, spec, specs, monthStart, monthEnd, timeoutSeconds, excludeNo1C: true, token));
             }
             catch (SqlException error) when (error.Number is 208 or 229 or 230 && !token.IsCancellationRequested)
             {
                 try
                 {
-                    cards.Add(await ExecuteCoverageCardAsync(connection, spec, monthStart, monthEnd, timeoutSeconds, excludeNo1C: false, token));
+                    cards.Add(await ExecuteCoverageCardAsync(connection, spec, specs, monthStart, monthEnd, timeoutSeconds, excludeNo1C: false, token));
                 }
                 catch (SqlException fallbackError) when (!token.IsCancellationRequested)
                 {
                     var msg = fallbackError.Number is 229 or 230
                         ? "Нет прав чтения исходных таблиц AMOS для расчёта."
                         : $"Ошибка расчёта SQL ({fallbackError.Number}).";
-                    cards.Add(new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, msg));
+                    cards.Add(new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, msg, spec.Mode));
                 }
             }
             catch (SqlException error) when (!token.IsCancellationRequested)
@@ -173,7 +185,7 @@ public sealed partial class SqlMonthlyCoverage(
                 var msg = error.Number is 229 or 230
                     ? "Нет прав чтения исходных таблиц AMOS для расчёта."
                     : $"Ошибка расчёта SQL ({error.Number}).";
-                cards.Add(new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, msg));
+                cards.Add(new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, msg, spec.Mode));
             }
         }
 
@@ -187,7 +199,8 @@ public sealed partial class SqlMonthlyCoverage(
     public async Task<MonthlyMissingResult?> ReadMissingAsync(
         string key, DateTime monthStart, DateTime monthEnd, int timeoutSeconds, CancellationToken token)
     {
-        var spec = LoadSpecs().FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        var allSpecs = LoadSpecs();
+        var spec = allSpecs.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
         if (spec is null) return null;
 
         await using var connection = new SqlConnection(connectionString);
@@ -198,19 +211,19 @@ public sealed partial class SqlMonthlyCoverage(
 
         try
         {
-            var sql = BuildMissingSql(spec, includeView: true, includeDiagnostics: true, excludeNo1C: true);
+            var sql = BuildMissingSql(spec, allSpecs, includeView: true, includeDiagnostics: true, excludeNo1C: true);
             (total, rows) = await ExecuteMissingQueryAsync(connection, sql, monthStart, monthEnd, timeoutSeconds, token);
         }
         catch (SqlException error) when (error.Number is 208 or 229 or 230 && !token.IsCancellationRequested)
         {
             try
             {
-                var diagOnlySql = BuildMissingSql(spec, includeView: false, includeDiagnostics: true, excludeNo1C: true);
+                var diagOnlySql = BuildMissingSql(spec, allSpecs, includeView: false, includeDiagnostics: true, excludeNo1C: true);
                 (total, rows) = await ExecuteMissingQueryAsync(connection, diagOnlySql, monthStart, monthEnd, timeoutSeconds, token);
             }
             catch (SqlException inner) when (inner.Number is 208 or 229 or 230 && !token.IsCancellationRequested)
             {
-                var fallbackSql = BuildMissingSql(spec, includeView: false, includeDiagnostics: false, excludeNo1C: false);
+                var fallbackSql = BuildMissingSql(spec, allSpecs, includeView: false, includeDiagnostics: false, excludeNo1C: false);
                 (total, rows) = await ExecuteMissingQueryAsync(connection, fallbackSql, monthStart, monthEnd, timeoutSeconds, token);
             }
         }
@@ -246,12 +259,12 @@ public sealed partial class SqlMonthlyCoverage(
     }
 
     private async Task<MonthlyCoverageCard> ExecuteCoverageCardAsync(
-        SqlConnection connection, MonthlyCoverageCardSpec spec, DateTime monthStart, DateTime monthEnd,
-        int timeoutSeconds, bool excludeNo1C, CancellationToken token)
+        SqlConnection connection, MonthlyCoverageCardSpec spec, IReadOnlyList<MonthlyCoverageCardSpec> allSpecs,
+        DateTime monthStart, DateTime monthEnd, int timeoutSeconds, bool excludeNo1C, CancellationToken token)
     {
         var sql = $"""
             SELECT COUNT_BIG(*) AS Eligible, COUNT_BIG(delivered.ItemID) AS InWeb
-            FROM ({MonthlySource(spec, excludeNo1C)}) AS src
+            FROM ({MonthlySource(spec, allSpecs, excludeNo1C)}) AS src
             LEFT OUTER HASH JOIN ({MonthlyWeb(spec)}) AS delivered
               ON delivered.ItemID = src.ItemID
             WHERE src.SourceDate >= @From AND src.SourceDate < @To
@@ -265,18 +278,19 @@ public sealed partial class SqlMonthlyCoverage(
         {
             var eligible = reader.GetInt64(0);
             var sent = reader.GetInt64(1);
-            return new(spec.Key, spec.Code, spec.Title, spec.ChannelId, eligible, sent, Math.Max(0, eligible - sent), null);
+            return new(spec.Key, spec.Code, spec.Title, spec.ChannelId, eligible, sent, Math.Max(0, eligible - sent), null, spec.Mode);
         }
-        return new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, null);
+        return new(spec.Key, spec.Code, spec.Title, spec.ChannelId, 0, 0, 0, null, spec.Mode);
     }
 
-    private string BuildMissingSql(MonthlyCoverageCardSpec spec, bool includeView, bool includeDiagnostics, bool excludeNo1C)
+    private string BuildMissingSql(MonthlyCoverageCardSpec spec, IReadOnlyList<MonthlyCoverageCardSpec> allSpecs,
+        bool includeView, bool includeDiagnostics, bool excludeNo1C)
     {
         var isClosed = spec.Mode == "workOrderClosed";
         var isWorkOrder = spec.Mode is "workOrder" or "workOrderClosed";
         var isMaterial = spec.Mode == "material";
         var isLabor = spec.Mode == "labor";
-        var isAltanPair = spec.Mode == "altanPair";
+        var isPair = spec.Mode is "altanPair" or "channelPair";
         var qualifiedView = !string.IsNullOrEmpty(spec.ViewName)
             ? QualifyTable(spec.ViewSchema ?? "web", spec.ViewName)
             : null;
@@ -287,17 +301,19 @@ public sealed partial class SqlMonthlyCoverage(
         var diagCheck = hasDiag
             ? "WHEN diagnostic.Reason IS NOT NULL THEN diagnostic.Reason"
             : "";
+        var laborSpec = allSpecs.FirstOrDefault(s => s.Mode == "labor");
+        var laborTable = laborSpec is not null ? QualifyTable(laborSpec.WebSchema, laborSpec.WebTable) : null;
         var diagJoin = !hasDiag ? ""
-            : isWorkOrder ? WorkOrderMonthlyDiagnostics
+            : isWorkOrder ? BuildWorkOrderMonthlyDiagnostics(laborTable)
             : isMaterial ? MaterialMonthlyDiagnostics
             : LaborMonthlyDiagnostics;
-        var fallbackReason = isAltanPair
-            ? "N'Ответ от АЛТАН по каналу 503 ещё не поступил'"
+        var fallbackReason = isPair
+            ? $"N'Ответ во входящей таблице {spec.WebTable.Replace("'", "''", StringComparison.Ordinal)} ещё не поступил'"
             : "N'Условия отбора выполнены — ожидает ближайшей выгрузки Datagram'";
 
         return $"""
             WITH Missing AS (
-                SELECT src.* FROM ({MonthlySource(spec, excludeNo1C)}) AS src
+                SELECT src.* FROM ({MonthlySource(spec, allSpecs, excludeNo1C)}) AS src
                 LEFT OUTER HASH JOIN ({MonthlyWeb(spec)}) AS delivered ON delivered.ItemID = src.ItemID
                 WHERE src.SourceDate >= @From AND src.SourceDate < @To AND delivered.ItemID IS NULL
             ), Sample AS (
@@ -323,34 +339,39 @@ public sealed partial class SqlMonthlyCoverage(
         var webTable = QualifyTable(spec.WebSchema, spec.WebTable);
         return spec.Mode switch
         {
-            "altanPair" => $"SELECT DISTINCT id_wo_toir AS itemID FROM {webTable} WHERE id_wo_toir IS NOT NULL AND id_wo_toir > 0",
+            "altanPair" or "channelPair" => $"SELECT DISTINCT id_wo_toir AS itemID FROM {webTable} WHERE id_wo_toir IS NOT NULL AND id_wo_toir > 0",
             "workOrderClosed" => $"SELECT DISTINCT id_wo_toir AS itemID FROM {webTable} WHERE CONVERT(varchar(40), entityID) LIKE '8%'",
             _ => $"SELECT DISTINCT itemID FROM {webTable}",
         };
     }
 
-    private string MonthlySource(MonthlyCoverageCardSpec spec, bool excludeNo1C)
+    private string MonthlySource(MonthlyCoverageCardSpec spec, IReadOnlyList<MonthlyCoverageCardSpec> allSpecs, bool excludeNo1C)
     {
         var pattern = (rules.ExcludeWorkflowStatusPattern ?? "").Replace("'", "''", StringComparison.Ordinal);
         var no1CClause = excludeNo1C && !string.IsNullOrWhiteSpace(pattern)
             ? $" AND NOT EXISTS (SELECT 1 FROM amos.WorkFlowStatus wfs WHERE wfs.StatusID = wo.WorkflowStatusID AND wfs.Descr LIKE N'{pattern}')"
             : "";
-        var depts = rules.DeptExecutorsSql;
+        var deptClause = rules.DeptExecutors.Length > 0
+            ? $"wo.DeptExecutor IN ({rules.DeptExecutorsSql}) AND "
+            : "";
         var woSince = CoverageRulesOptions.SqlDateLiteral(rules.WorkOrderIssuedSince, "20260101");
         var matSince = CoverageRulesOptions.SqlDateLiteral(rules.MaterialIssuedSince, "20260901");
         var labSince = CoverageRulesOptions.SqlDateLiteral(rules.LaborDateDoneSince, "20260811");
 
-        if (spec.Mode == "altanPair")
-            return """
+        if (spec.Mode is "altanPair" or "channelPair")
+        {
+            var sourceTable = QualifyTable(spec.SourceSchema ?? spec.WebSchema, spec.SourceTable ?? spec.ChannelId);
+            return $"""
                 SELECT r.id_wo_toir AS ItemID,
                        MIN(d.Created) AS SourceDate,
                        MAX(r.wono) AS WONo,
                        CAST(NULL AS nvarchar(200)) AS BlockReason
-                FROM web.[502_WORKORDER-TOIR-ALTAN] AS r
+                FROM {sourceTable} AS r
                 JOIN web.Delivery AS d ON d.DeliveryID = r.DeliveryID
                 WHERE r.id_wo_toir IS NOT NULL AND r.id_wo_toir > 0
                 GROUP BY r.id_wo_toir
                 """;
+        }
 
         if (spec.Mode is "workOrder" or "workOrderClosed")
         {
@@ -373,8 +394,7 @@ public sealed partial class SqlMonthlyCoverage(
                       WHEN wo.WOStatus = 8 AND wo.SpareTypeJobTypeID IS NULL THEN N'Не заполнен вид работ'
                  END AS BlockReason
                 FROM amos.WorkOrder wo
-                WHERE wo.DeptExecutor IN ({depts})
-                  AND (wo.IsAccumHidden IS NULL OR wo.IsAccumHidden <> 1){(isClosed ? " AND wo.WOStatus IN (7, 8)" : "")}{no1CClause}
+                WHERE {deptClause}(wo.IsAccumHidden IS NULL OR wo.IsAccumHidden <> 1){(isClosed ? " AND wo.WOStatus IN (7, 8)" : "")}{no1CClause}
                 """;
         }
 
@@ -394,18 +414,22 @@ public sealed partial class SqlMonthlyCoverage(
                 WHERE spl.TransCode = -1{no1CClause}
                 """;
 
+        var woSpec = allSpecs.FirstOrDefault(s => s.Mode is "workOrder" or "workOrderClosed");
+        var woCheckClause = woSpec is not null
+            ? $"WHEN NOT EXISTS (SELECT 1 FROM {QualifyTable(woSpec.WebSchema, woSpec.WebTable)} sent WHERE sent.id_wo_toir = wo.WorkOrderID) THEN N'Нет связанного наряда в таблице обмена {woSpec.Code.Replace("'", "''", StringComparison.Ordinal)}'"
+            : "";
+
         return $"""
             SELECT ld.LogDiscID AS ItemID, ml.DateDone AS SourceDate, wo.WONo,
-             CASE WHEN wo.WOStatus = 8 THEN N'Наряд уже закрыт (статус 8), а выгрузка 220 работает только в статусе 7'
+             CASE WHEN wo.WOStatus = 8 THEN N'Наряд уже закрыт (статус 8), а выгрузка трудозатрат работает только в статусе 7'
                   WHEN wo.WOStatus <> 7 THEN N'Текущий статус наряда не подходит для выгрузки (ожидается 7)'
-                  WHEN NOT EXISTS (SELECT 1 FROM web.[217_WORKORDER-TOIR-GDP] sent WHERE sent.id_wo_toir = wo.WorkOrderID)
-                   THEN N'Нет связанного наряда в таблице обмена 217'
+                  {woCheckClause}
              END AS BlockReason
             FROM amos.LogDiscipline ld
             JOIN amos.MaintenanceLog ml ON ml.MaintLogID = ld.MaintLogID
             JOIN amos.WorkOrder wo ON wo.WorkOrderID = ml.WorkOrderID
             JOIN amos.Rank r ON r.RankID = ld.RankID
-            WHERE wo.DeptExecutor IN ({depts}) AND wo.MaintTypeID = {rules.LaborMaintTypeId}
+            WHERE {deptClause}wo.MaintTypeID = {rules.LaborMaintTypeId}
               AND r.RankTypeID <> {rules.LaborExcludedRankTypeId} AND ml.DateDone > '{labSince}'{no1CClause}
             """;
     }
@@ -472,7 +496,16 @@ public sealed partial class SqlMonthlyCoverage(
         ) diagnostic
         """;
 
-    private const string WorkOrderMonthlyDiagnostics = """
+    private static string BuildWorkOrderMonthlyDiagnostics(string? laborTable)
+    {
+        var laborCheck = laborTable is not null
+            ? $"""
+               WHEN NOT EXISTS (SELECT 1 FROM {laborTable} labor WHERE labor.id_wo_toir = wo.WorkOrderID)
+                 AND (ISNULL(wo.MaintTypeID,0) <> 999000000002 OR workflow.Performed IS NULL OR workflow.Performed < '20260703')
+                 THEN N'В обмене нет трудозатрат, и наряд не подпадает под исключение'
+               """
+            : "";
+        return $"""
         OUTER APPLY (
          SELECT CASE
            WHEN l.GUID IS NULL THEN N'У места установки нет GUID'
@@ -483,9 +516,7 @@ public sealed partial class SqlMonthlyCoverage(
            WHEN ic.GUID IS NULL THEN N'У организации установки нет GUID'
            WHEN cu.PartTypeID IS NULL AND (wo.SpareTypeOPZSID IS NULL OR (ce.GUID IS NULL AND cc.GUID IS NULL))
              THEN N'Для объекта не выполнена привязка номенклатуры или отсутствует GUID оборудования / конструкции'
-           WHEN NOT EXISTS (SELECT 1 FROM web.[220_LOGDISCIPLINE-TOIR-GDP] labor WHERE labor.id_wo_toir = wo.WorkOrderID)
-             AND (ISNULL(wo.MaintTypeID,0) <> 999000000002 OR workflow.Performed IS NULL OR workflow.Performed < '20260703')
-             THEN N'В обмене нет трудозатрат 220, и наряд не подпадает под исключение'
+           {laborCheck}
          END AS Reason
          FROM amos.WorkOrder wo
          LEFT JOIN amos.Location l ON l.LocationID = wo.LocationID
@@ -501,12 +532,13 @@ public sealed partial class SqlMonthlyCoverage(
          LEFT JOIN amos.ComponentConstruction cc ON cc.ComponentConstructionID = cu.ComponentConstructionID
          OUTER APPLY (
            SELECT TOP (1) wfl.Performed FROM amos.WorkFlowLog wfl
-           WHERE wfl.ModuleID = 2 AND wfl.ObjectID = wo.WorkOrderID AND wfl.TransformID IN (999000000050, 1000000020)
+           WHERE wfl.ModuleID = 2 AND w.ObjectID = wo.WorkOrderID AND w.TransformID IN (999000000050, 1000000020)
            ORDER BY wfl.TransformID DESC
          ) workflow
          WHERE wo.WorkOrderID = src.ItemID AND wo.WOStatus = 8
         ) diagnostic
         """;
+    }
 
     [GeneratedRegex(@"\A[a-zA-Z0-9_][a-zA-Z0-9_-]{0,127}\z")]
     private static partial Regex SafeIdentifier();

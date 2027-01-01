@@ -53,11 +53,22 @@ export function App() {
     catch { return false }
   })
   const { page, historyTab } = resolvePage(location)
-  const activeNav = navigation.find(item => item.id === page)
+  const enableCoverage = monitor.status?.features?.enableCoverage !== false
+  const enableWorkOrder = monitor.status?.features?.enableWorkOrderTrace !== false
+  const instanceName = monitor.status?.features?.instanceName?.trim() || null
+  const visibleNavigation = navigation.filter(item =>
+    (item.id !== "coverage" || enableCoverage) &&
+    (item.id !== "work-order" || enableWorkOrder)
+  )
+  const activeNav = visibleNavigation.find(item => item.id === page) ?? navigation.find(item => item.id === page)
   const currentSectionTitle = page === "settings" ? "Настройки" : (activeNav?.label ?? "Состояние обменов")
   const main = useRef<HTMLElement>(null)
   const [channel, setChannel] = useState<Channel>()
   const [helpOpen, setHelpOpen] = useState(false)
+
+  useEffect(() => {
+    document.title = instanceName ? `AMSResolver · ${instanceName}` : "AMSResolver"
+  }, [instanceName])
 
   useEffect(() => {
     const update = () => { setChannel(undefined); setLocation(window.location.hash) }
@@ -121,6 +132,7 @@ export function App() {
           <span className="brand-mark" aria-hidden="true">A</span>
           <span>AMSResolver</span>
         </a>
+        {instanceName && <span className="mono-code" style={{ fontSize: "0.78rem", opacity: 0.9, padding: "2px 7px", borderRadius: 6, background: "rgba(255,255,255,0.16)" }}>{instanceName}</span>}
         <span className="header-section-sep" aria-hidden="true">/</span>
         <span className="header-section-title">{currentSectionTitle}</span>
       </div>
@@ -156,7 +168,8 @@ export function App() {
       <aside className={collapsed ? "sidebar sidebar-collapsed" : "sidebar"}>
         <nav className="sidebar-nav" aria-label="Навигация">
           {sidebarGroups.map(group => {
-            const items = navigation.filter(item => item.group === group.key)
+            const items = visibleNavigation.filter(item => item.group === group.key)
+            if (!items.length) return null
             return <div key={group.key} className="sidebar-group">
               {!collapsed && <div className="sidebar-group-title">{group.title}</div>}
               {items.map(item => {

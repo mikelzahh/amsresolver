@@ -1,7 +1,9 @@
-import { key, type ChannelCatalogEntry } from "./api"
+import { key, type ChannelCatalogEntry } from "./api.js"
 
 let serverCatalog: ChannelCatalogEntry[] = []
 let catalogByKey = new Map<string, ChannelCatalogEntry>()
+let catalogByCode = new Map<string, string>()
+let useLegacyFallback = true
 
 const fallbackByCode: Record<string, string> = {
   "101": "Сотрудники (ЗУП → ТОиР)",
@@ -38,9 +40,21 @@ const fallbackByCode: Record<string, string> = {
   "504": "Статусы сменных отчётов (АЛТАН → ТОиР)",
 }
 
-export function setChannelCatalog(entries: ChannelCatalogEntry[]) {
+export function setChannelCatalog(entries: ChannelCatalogEntry[], allowLegacyFallback?: boolean) {
   serverCatalog = entries
   catalogByKey = new Map(entries.map(item => [key(item.channelId), item]))
+  catalogByCode = new Map()
+  for (const item of entries) {
+    const code = channelCode(item.channelId)
+    if (code && item.title && !catalogByCode.has(code)) {
+      catalogByCode.set(code, item.title.startsWith(code + " · ") ? item.title.slice(code.length + 3) : item.title)
+    }
+  }
+  if (allowLegacyFallback !== undefined) useLegacyFallback = allowLegacyFallback
+}
+
+export function setUseLegacyFallback(allow: boolean) {
+  useLegacyFallback = allow
 }
 
 export function getChannelCatalog(): ChannelCatalogEntry[] {
@@ -56,7 +70,7 @@ export function channelTitle(channelId: string): string {
   const fromCatalog = catalogByKey.get(key(channelId))
   if (fromCatalog?.title) return fromCatalog.title
   const code = channelCode(channelId)
-  if (code && fallbackByCode[code]) {
+  if (useLegacyFallback && code && fallbackByCode[code]) {
     return `${code} · ${fallbackByCode[code]}`
   }
   return channelId
@@ -110,7 +124,10 @@ export function checkKeyLabel(checkKey: string): string {
       schedule: "Расписание маршрута",
       run: "Длительность запуска маршрута",
     }
-    const routeName = fallbackByCode[code] ? `${code} (${fallbackByCode[code].split(" (")[0]})` : code
+    const catalogTitle = catalogByCode.get(code)
+    const fallbackTitle = useLegacyFallback ? fallbackByCode[code] : undefined
+    const shortName = catalogTitle ?? fallbackTitle
+    const routeName = shortName ? `${code} (${shortName.split(" (")[0]})` : code
     return `${kindLabels[kind] ?? kind} ${routeName}`
   }
   return checkKey

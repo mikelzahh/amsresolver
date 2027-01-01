@@ -62,7 +62,14 @@ internal static class MonitoringEndpoints
                 historyConfigured = history.Configured,
                 historyWriteError = history.LastWriteError,
                 datagram = datagram.Read(),
-                access = access.DescribeAccess(context)
+                access = access.DescribeAccess(context),
+                customCatalog = options.Value.IsCustomCatalog,
+                features = new
+                {
+                    instanceName = features.ProjectFeatures?.InstanceName,
+                    enableCoverage = features.ProjectFeatures?.EnableCoverage ?? true,
+                    enableWorkOrderTrace = features.ProjectFeatures?.EnableWorkOrderTrace ?? true
+                }
             });
         });
 
@@ -103,13 +110,19 @@ internal static class MonitoringEndpoints
                 .GroupBy(r => r.ChannelId.Replace('-', '_'), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-            var entries = options.Value.EffectiveCatalog().Select(item =>
-            {
-                var normalized = item.ChannelId.Replace('-', '_');
-                if (routesByChannel.TryGetValue(normalized, out var route) && string.IsNullOrWhiteSpace(item.Title))
-                    return item with { Title = $"{route.Code} · {route.Name}" };
-                return item;
-            }).ToArray();
+            var baseCatalog = options.Value.EffectiveCatalog();
+            var entries = baseCatalog.Count > 0
+                ? baseCatalog.Select(item =>
+                {
+                    var normalized = item.ChannelId.Replace('-', '_');
+                    if (routesByChannel.TryGetValue(normalized, out var route) && string.IsNullOrWhiteSpace(item.Title))
+                        return item with { Title = $"{route.Code} · {route.Name}" };
+                    return item;
+                }).ToArray()
+                : routesByChannel.Values
+                    .OrderBy(r => r.Code, StringComparer.OrdinalIgnoreCase)
+                    .Select(r => new ChannelCatalogEntry(r.ChannelId, $"{r.Code} · {r.Name}"))
+                    .ToArray();
 
             return Results.Ok(entries);
         });

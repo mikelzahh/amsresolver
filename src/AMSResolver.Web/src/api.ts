@@ -61,6 +61,12 @@ export type Status = {
   pollSeconds?: number
   openIncidentsCount?: number | null
   sourcePollingEnabled: boolean
+  customCatalog?: boolean
+  features?: {
+    instanceName?: string | null
+    enableCoverage?: boolean
+    enableWorkOrderTrace?: boolean
+  }
   datagram: { state: string; serviceName: string | null }
 }
 export type SlaOverview = {
@@ -212,6 +218,7 @@ export type MonthlyCoverageCard = {
   sent: number
   missing: number
   error: string | null
+  mode?: string
 }
 export type MonthlyCoverageResult = {
   month: string

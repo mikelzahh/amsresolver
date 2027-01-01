@@ -9,6 +9,7 @@ import {
   periodMetrics,
 } from "./channel-logic.js"
 import { buildCsv, escapeCsvCell } from "./csv-export.js"
+import { channelTitle, setChannelCatalog } from "./labels.js"
 
 const baseChannel: Channel = {
   channelId: "220_LOGDISCIPLINE-TOIR-GDP",
@@ -139,4 +140,12 @@ test("30d periodMetrics and deliveryErrorsHref scope attention drill-down to las
   assert.equal(parsed.period, "30d")
   assert.equal(parsed.channel, "207_COMPONENTEQUIPMENT-GDP-TOIR")
   assert.equal(parsed.openOnly, true)
+})
+
+test("custom project catalog disables legacy fallback titles for overlapping 3-digit codes", () => {
+  setChannelCatalog([{ channelId: "101_CUSTOM_ERP", title: "101 · Контрагенты (ERP → ТОиР)" }], false)
+  assert.equal(channelTitle("101_CUSTOM_ERP"), "101 · Контрагенты (ERP → ТОиР)")
+  assert.equal(channelTitle("207_OTHER_PROJECT_CHANNEL"), "207_OTHER_PROJECT_CHANNEL")
+  setChannelCatalog([], true)
+  assert.equal(channelTitle("207_COMPONENTEQUIPMENT-GDP-TOIR"), "207 · Оборудование (1С → ТОиР)")
 })

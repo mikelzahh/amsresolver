@@ -88,9 +88,9 @@ function MonthlyReasonsDialog({ card, month, monthLabel, close }: {
 
     <div className="diagnosis-body">
       <dl className="catalog-metrics overview-metrics">
-        <div><dt>{card.key === "502:altan" ? "Ушло по 502" : "Ожидалось"}</dt><dd>{number(card.eligible)}</dd></div>
-        <div><dt>{card.key === "502:altan" ? "Получено по 503" : "Зарегистрировано"}</dt><dd>{number(card.sent)}</dd></div>
-        <div><dt>{card.key === "502:altan" ? "Без ответа 503" : "Нет регистрации"}</dt><dd>{number(card.missing)}</dd></div>
+        <div><dt>{card.mode === "altanPair" || card.mode === "channelPair" ? "Отправлено" : "Ожидалось"}</dt><dd>{number(card.eligible)}</dd></div>
+        <div><dt>{card.mode === "altanPair" || card.mode === "channelPair" ? "Получен ответ" : "Зарегистрировано"}</dt><dd>{number(card.sent)}</dd></div>
+        <div><dt>{card.mode === "altanPair" || card.mode === "channelPair" ? "Без ответа" : "Нет регистрации"}</dt><dd>{number(card.missing)}</dd></div>
       </dl>
 
       {loading && <p className="table-foot" role="status">Анализируем причины пропусков…</p>}
@@ -141,9 +141,13 @@ export function Coverage({ routes, snapshot, online, routeError }: {
   const [busy, setBusy] = useState(false)
   const [reasonsCard, setReasonsCard] = useState<MonthlyCoverageCard>()
 
+  const coveredCodes = useMemo(
+    () => new Set((monthly?.cards ?? []).map(c => c.code)),
+    [monthly],
+  )
   const extraRoutes = useMemo(
-    () => routes.filter(r => !["217", "219", "220", "502"].includes(r.code)),
-    [routes],
+    () => monthly ? routes.filter(r => !coveredCodes.has(r.code)) : [],
+    [routes, monthly, coveredCodes],
   )
 
   useEffect(() => {
@@ -153,22 +157,20 @@ export function Coverage({ routes, snapshot, online, routeError }: {
     setMonthlyError(undefined)
     setExtraDetails({})
 
-    async function load() {
-      const params = new URLSearchParams({ month: appliedMonth })
-      if (revision > 0) params.set("refresh", "true")
-      const monthlyPromise = read<MonthlyCoverageResult>(
-        "/api/analytics/monthly-coverage?" + params,
-        controller.signal,
-      ).then(result => {
-        if (!controller.signal.aborted) setMonthly(result)
-      }).catch(reason => {
-        if (!controller.signal.aborted) setMonthlyError(reason instanceof Error ? reason.message : "Расчёт полноты недоступен.")
-      })
-
+    const params = new URLSearchParams({ month: appliedMonth })
+    if (revision > 0) params.set("refresh", "true")
+    read<MonthlyCoverageResult>(
+      "/api/analytics/monthly-coverage?" + params,
+      controller.signal,
+    ).then(async result => {
+      if (controller.signal.aborted) return
+      setMonthly(result)
+      const cardCodes = new Set(result.cards.map(c => c.code))
+      const remaining = routes.filter(r => !cardCodes.has(r.code))
       let cursor = 0
       async function worker() {
-        while (cursor < extraRoutes.length && !controller.signal.aborted) {
-          const route = extraRoutes[cursor++]
+        while (cursor < remaining.length && !controller.signal.aborted) {
+          const route = remaining[cursor++]
           try {
             const detail = await read<Detail>(
               "/api/pilot/" + encodeURIComponent(route.code) + "?" + new URLSearchParams({ period: "latest", month: appliedMonth }),
@@ -182,17 +184,15 @@ export function Coverage({ routes, snapshot, online, routeError }: {
           }
         }
       }
-
-      await Promise.all([
-        monthlyPromise,
-        ...Array.from({ length: Math.min(COVERAGE_CONCURRENCY, extraRoutes.length) }, worker),
-      ])
+      await Promise.all(Array.from({ length: Math.min(COVERAGE_CONCURRENCY, remaining.length) }, worker))
+    }).catch(reason => {
+      if (!controller.signal.aborted) setMonthlyError(reason instanceof Error ? reason.message : "Расчёт полноты недоступен.")
+    }).finally(() => {
       if (!controller.signal.aborted) setBusy(false)
-    }
+    })
 
-    void load()
     return () => controller.abort()
-  }, [online, appliedMonth, extraRoutes, revision])
+  }, [online, appliedMonth, routes, revision])
 
   const activeMonthLabel = months.find(item => item.value === appliedMonth)?.label ?? appliedMonth
 
@@ -248,9 +248,9 @@ export function Coverage({ routes, snapshot, online, routeError }: {
               label={`${card.title}: ${percent == null ? "нет данных" : formatPercent(percent)}`}
             />
 
-            {card.error ? <p className="coverage-card-error" role="alert">{card.error}</p> : card.key === "502:altan" ? <div className="coverage-card-stats">
-              <div>Получено (503): <strong>{number(card.sent)} из {number(card.eligible)}</strong></div>
-              <div className={card.missing > 0 ? "stat-bad" : ""}>Без ответа (503): <strong>{number(card.missing)}</strong></div>
+            {card.error ? <p className="coverage-card-error" role="alert">{card.error}</p> : (card.mode === "altanPair" || card.mode === "channelPair") ? <div className="coverage-card-stats">
+              <div>Получен ответ: <strong>{number(card.sent)} из {number(card.eligible)}</strong></div>
+              <div className={card.missing > 0 ? "stat-bad" : ""}>Без ответа: <strong>{number(card.missing)}</strong></div>
             </div> : <div className="coverage-card-stats">
               <div>Зарегистрировано: <strong>{number(card.sent)} из {number(card.eligible)}</strong></div>
               <div className={card.missing > 0 ? "stat-bad" : ""}>Нет регистрации: <strong>{number(card.missing)}</strong></div>

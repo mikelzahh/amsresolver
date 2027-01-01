@@ -3,11 +3,19 @@ using Microsoft.Data.SqlClient;
 
 namespace AMSResolver.Service;
 
+internal sealed class ProjectFeaturesOptions
+{
+    public string? InstanceName { get; set; }
+    public bool EnableCoverage { get; set; } = true;
+    public bool EnableWorkOrderTrace { get; set; } = true;
+}
+
 internal sealed record ServiceFeatures(
     bool HistoryReadOnly,
     bool EditProfiles,
     bool PackageBodyEnabled,
-    WorkOrderTraceOptions WorkOrderTrace);
+    WorkOrderTraceOptions WorkOrderTrace,
+    ProjectFeaturesOptions? ProjectFeatures = null);
 
 internal sealed record WorkOrderTraceOptions(
     IReadOnlyDictionary<string, string> ChannelMappings,
@@ -95,11 +103,14 @@ internal static class ServiceRegistration
                 builder.Configuration.GetSection("WorkOrderTrace:IncomingChannels").Get<string[]>() ?? [],
                 StringComparer.OrdinalIgnoreCase));
 
+        var projectFeatures = builder.Configuration.GetSection("Features").Get<ProjectFeaturesOptions>() ?? new();
+
         return new ServiceFeatures(
             historyReadOnly,
             editProfiles,
             builder.Configuration.GetValue<bool>("PackageBody:Enabled"),
-            workOrderTrace);
+            workOrderTrace,
+            projectFeatures);
     }
 
     private static SqlConnectionStringBuilder ConfigureAmosConnection(IConfiguration configuration, bool historyReadOnly)

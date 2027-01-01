@@ -1,0 +1,65 @@
+{
+  "Features": {
+    "InstanceName": "ПРОЕКТ-2 · ТОиР",
+    "EnableCoverage": true,
+    "EnableWorkOrderTrace": true
+  },
+  "Datagram": {
+    "WindowsServiceName": "DatagramRelease",
+    "PollSeconds": 30,
+    "ActivityTimeoutSeconds": 0
+  },
+  "Monitoring": {
+    "PollSeconds": 120,
+    "QueryTimeoutSeconds": 20,
+    "PendingMinutes": 5,
+    "AttentionDays": 30,
+    "UseIncrementalBaseline": true,
+    "BaselineRefreshMinutes": 60,
+    "UseDefaultCatalog": false,
+    "MovementEvidenceChannels": [],
+    "ChannelIds": [],
+    "Directions": {
+      "101_EXAMPLE_INCOMING": "incoming",
+      "201_EXAMPLE_OUTGOING": "outgoing"
+    },
+    "ChannelCatalog": [
+      {
+        "ChannelId": "101_EXAMPLE_INCOMING",
+        "Title": "101 · Оборудование (ERP → ТОиР)",
+        "Direction": "incoming",
+        "Contour": "ERP ↔ ТОиР",
+        "ContourDescription": "Справочники из ERP влияют на исходящие наряды и списания.",
+        "Role": "reference"
+      },
+      {
+        "ChannelId": "201_EXAMPLE_OUTGOING",
+        "Title": "201 · Наряды (ТОиР → ERP)",
+        "Direction": "outgoing",
+        "Contour": "ERP ↔ ТОиР",
+        "ContourDescription": "Справочники из ERP влияют на исходящие наряды и списания.",
+        "Role": "document",
+        "DependsOn": ["101_EXAMPLE_INCOMING"]
+      }
+    ]
+  },
+  "CoverageRules": {
+    "DeptExecutors": [],
+    "WorkOrderIssuedSince": "2026-01-01",
+    "MaterialIssuedSince": "2026-01-01",
+    "LaborDateDoneSince": "2026-01-01",
+    "ExcludedJobConditionId": 999000000013,
+    "ClosedWorkflowStatusId": 999000000005,
+    "IntermediateWorkflowStatusId": 1000000019,
+    "LaborMaintTypeId": 999000000001,
+    "LaborExcludedRankTypeId": 1000000002,
+    "ExcludeWorkflowStatusPattern": "%без 1С%"
+  },
+  "WorkOrderTrace": {
+    "IncomingChannels": [],
+    "JournalTables": {},
+    "ChannelMappings": {
+      "201_EXAMPLE_OUTGOING": "orderStages"
+    }
+  }
+}

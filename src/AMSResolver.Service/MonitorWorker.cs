@@ -21,9 +21,13 @@ public sealed class MonitoringOptions
     public int QueryTimeoutSeconds { get; set; } = 20;
     public bool UseIncrementalBaseline { get; set; } = true;
     public int BaselineRefreshMinutes { get; set; } = 60;
+    public bool UseDefaultCatalog { get; set; } = true;
+    public string[] MovementEvidenceChannels { get; set; } = ["216_SPAREPARTLOG_GDP_TOIR"];
     public string[] ChannelIds { get; set; } = [];
     public Dictionary<string, string> Directions { get; set; } = new();
     public ChannelCatalogEntry[] ChannelCatalog { get; set; } = [];
+
+    public bool IsCustomCatalog => ChannelCatalog.Length > 0 || !UseDefaultCatalog;
 
     public bool IncludesChannel(string channel) => ChannelIds.Length == 0 ||
         ChannelIds.Any(id => SameChannel(id.Trim(), channel));
@@ -32,7 +36,7 @@ public sealed class MonitoringOptions
         string.Equals(left.Replace('-', '_'), right.Replace('-', '_'), StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<ChannelCatalogEntry> EffectiveCatalog() =>
-        ChannelCatalog.Length > 0 ? ChannelCatalog : DefaultCatalog;
+        ChannelCatalog.Length > 0 ? ChannelCatalog : (UseDefaultCatalog ? DefaultCatalog : []);
 
     public static readonly ChannelCatalogEntry[] DefaultCatalog =
     [

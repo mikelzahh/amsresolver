@@ -55,6 +55,11 @@ Write-Host '==> 4/4 Assembling and verifying production archive...' -ForegroundC
 New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'src\AMSResolver.Service\Install-ProductionService.ps1') -Destination $prodDir -Force
 Copy-Item -LiteralPath (Join-Path $root 'src\AMSResolver.Service\Update-ProductionMonitor.ps1') -Destination $prodDir -Force
+Copy-Item -LiteralPath (Join-Path $root 'AMSResolver_box_deployment.md') -Destination $prodDir -Force
+$templatesSrc = Join-Path $root 'templates'
+if (Test-Path -LiteralPath $templatesSrc -PathType Container) {
+    Copy-Item -LiteralPath $templatesSrc -Destination (Join-Path $prodDir 'templates') -Recurse -Force
+}
 Copy-Item -Path (Join-Path $pubDir '*') -Destination $payloadDir -Recurse -Force
 
 # The installer consumes only Monitoring.Directions. Do not copy a developer's settings or state.
@@ -72,6 +77,9 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $required = @(
     'Install-ProductionService.ps1',
     'Update-ProductionMonitor.ps1',
+    'AMSResolver_box_deployment.md',
+    'templates/new-project/project-config.template.json',
+    'templates/new-project/Routes/reference-catalog.json',
     'payload/AMSResolver.Service.dll',
     'payload/AMSResolver.Service.exe',
     'payload/AMSResolver.Service.deps.json',

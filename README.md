@@ -102,13 +102,17 @@ dotnet test tests/AMSResolver.Service.Tests/AMSResolver.Service.Tests.csproj
 
 ---
 
-## Адаптация под другое предприятие / набор обменов
+## Адаптация под другое предприятие / коробочное внедрение (AMOS BS + Datagram)
 
-Большинство специфичных параметров вынесено во внешние конфиги (перекомпиляция не требуется):
-- **Каталог каналов и направления:** секция `Monitoring` в `appsettings.json` (см. [appsettings.example.json](src/AMSResolver.Service/appsettings.example.json)).
-- **Профили маршрутов и проверки M04–M08:** `Routes/routes.json` и SQL-файлы в `Routes/` (подхватываются на лету без перезапуска).
-- **Карточки полноты и ID подразделений / статусов AMOS:** `Routes/monthly-coverage.json` и секция `CoverageRules` в `appsettings.json`.
-- **Справочники для разбора `FK_absent` и отсутствующих GUID:** `Routes/reference-catalog.json` (единый источник для «Ошибок пакетов» и «Диагностики канала»).
+Пошаговая инструкция развёртывания на новом сервере — в [AMSResolver_box_deployment.md](AMSResolver_box_deployment.md), а стартовые шаблоны лежат в `templates/new-project/` (и входят в `AMSResolver-prod.local.zip`).
+
+Все проектно-зависимые параметры вынесены во внешние конфиги (перекомпиляция не требуется):
+- **Быстрый запуск без чужих каналов:** `Install-ProductionService.ps1 -SqlServer <HOST,1433> -Database amos -InstanceName "Площадка 2" -CleanCatalog` включает `Monitoring:UseDefaultCatalog = false` и автоматически обнаруживает все реальные каналы из `web.*`.
+- **Название площадки и включение разделов:** секция `Features` (`InstanceName`, `EnableCoverage`, `EnableWorkOrderTrace`).
+- **Каталог каналов и направления:** секция `Monitoring` (`ChannelCatalog`, `Directions`, `MovementEvidenceChannels`) в `appsettings.json` (см. [appsettings.example.json](src/AMSResolver.Service/appsettings.example.json)).
+- **Профили маршрутов и проверки M04–M08:** `Routes/routes.json` и SQL-файлы в `Routes/` (при обновлении через `Update-ProductionMonitor.ps1` проектные `Routes/*.json` автоматически сохраняются).
+- **Карточки полноты и ID подразделений / статусов AMOS:** `Routes/monthly-coverage.json` (режимы `workOrder`, `workOrderClosed`, `material`, `labor`, `channelPair`) и секция `CoverageRules` в `appsettings.json` (`DeptExecutors: []` — все подразделения).
+- **Справочники для разбора `FK_absent` и отсутствующих GUID:** `Routes/reference-catalog.json`.
 
 ---
 

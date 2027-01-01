@@ -2,8 +2,13 @@ namespace AMSResolver.Service;
 
 internal static class PackageRetrySql
 {
-    internal static bool RequiresMovementEvidence(string channel) =>
-        MonitoringOptions.SameChannel(channel, "216_SPAREPARTLOG_GDP_TOIR");
+    private static readonly string[] DefaultMovementChannels = ["216_SPAREPARTLOG_GDP_TOIR"];
+
+    internal static bool RequiresMovementEvidence(string channel, IReadOnlyList<string>? configuredChannels = null)
+    {
+        var list = configuredChannels ?? DefaultMovementChannels;
+        return list.Any(item => !string.IsNullOrWhiteSpace(item) && MonitoringOptions.SameChannel(channel, item));
+    }
 
     // Identifiers come from web schema metadata. The VALUES clause contains generated parameter names.
     internal static string MatchWholePackage(string table, string key, bool local, bool remote, string values)

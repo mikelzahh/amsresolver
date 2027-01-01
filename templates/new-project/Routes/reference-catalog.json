@@ -1,0 +1,86 @@
+[
+  {
+    "tableKey": "ComponentEquipment",
+    "amosTable": "amos.ComponentEquipment",
+    "referenceLabel": "Оборудование",
+    "channelId": "",
+    "channelLabel": "канал загрузки оборудования в ТОиР"
+  },
+  {
+    "tableKey": "ComponentConstruction",
+    "amosTable": "amos.ComponentConstruction",
+    "referenceLabel": "Конструкции",
+    "channelId": "",
+    "channelLabel": "канал загрузки конструкций в ТОиР"
+  },
+  {
+    "tableKey": "SpareType",
+    "amosTable": "amos.SpareType",
+    "referenceLabel": "Номенклатура",
+    "channelId": "",
+    "channelLabel": "канал загрузки номенклатуры в ТОиР"
+  },
+  {
+    "tableKey": "Location",
+    "amosTable": "amos.Location",
+    "referenceLabel": "Склады и локации",
+    "channelId": "",
+    "channelLabel": "канал загрузки складов и локаций в ТОиР"
+  },
+  {
+    "tableKey": "InstCompany",
+    "amosTable": "amos.InstCompany",
+    "referenceLabel": "Организации",
+    "channelId": "",
+    "channelLabel": "канал загрузки организаций в ТОиР"
+  },
+  {
+    "tableKey": "AmosUser",
+    "amosTable": "amos.AmosUser",
+    "referenceLabel": "Пользователи",
+    "channelId": "",
+    "channelLabel": "канал загрузки пользователей в ТОиР"
+  },
+  {
+    "tableKey": "DepartmentSection",
+    "amosTable": "amos.DepartmentSection",
+    "referenceLabel": "Подразделения",
+    "channelId": "",
+    "channelLabel": "канал загрузки подразделений в ТОиР"
+  },
+  {
+    "tableKey": "Employee",
+    "amosTable": "amos.Employee",
+    "referenceLabel": "Сотрудники",
+    "channelId": "",
+    "channelLabel": "канал загрузки сотрудников в ТОиР"
+  },
+  {
+    "tableKey": "Rank",
+    "amosTable": "amos.Rank",
+    "referenceLabel": "Должности",
+    "channelId": "",
+    "channelLabel": "канал загрузки должностей в ТОиР"
+  },
+  {
+    "tableKey": "WorkShift",
+    "amosTable": "amos.WorkShift",
+    "referenceLabel": "Рабочие смены",
+    "channelId": "",
+    "channelLabel": "канал загрузки рабочих смен в ТОиР"
+  },
+  {
+    "tableKey": "StockClass",
+    "amosTable": "amos.StockClass",
+    "referenceLabel": "Группы номенклатуры",
+    "channelId": "",
+    "channelLabel": "канал загрузки групп номенклатуры в ТОиР"
+  },
+  {
+    "tableKey": "Unit",
+    "amosTable": "amos.Unit",
+    "referenceLabel": "Единицы измерения",
+    "channelId": "",
+    "channelLabel": "канал загрузки единиц измерения в ТОиР"
+  }
+]

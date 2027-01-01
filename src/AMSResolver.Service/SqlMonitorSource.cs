@@ -301,7 +301,7 @@ public sealed class SqlMonitorSource(string connectionString) : IMonitorSource
         }
         await rows.CloseAsync();
 
-        await RefineSupersededErrorsAsync(connection, channels, options.QueryTimeoutSeconds, token);
+        await RefineSupersededErrorsAsync(connection, channels, options.MovementEvidenceChannels, options.QueryTimeoutSeconds, token);
 
         var configuredDirections = new Dictionary<string, string>();
         foreach (var (name, direction) in options.Directions)
@@ -342,7 +342,7 @@ public sealed class SqlMonitorSource(string connectionString) : IMonitorSource
     }
 
     private static async Task RefineSupersededErrorsAsync(
-        SqlConnection connection, Dictionary<string, Channel> channels, int timeoutSeconds, CancellationToken token)
+        SqlConnection connection, Dictionary<string, Channel> channels, IReadOnlyList<string> movementChannels, int timeoutSeconds, CancellationToken token)
     {
         var channelsWithErrors = channels.Values.Where(c => c.ActivePackageErrorRefs.Count > 0).ToArray();
         if (channelsWithErrors.Length == 0) return;
@@ -390,7 +390,7 @@ public sealed class SqlMonitorSource(string connectionString) : IMonitorSource
             var table = tableInfo.ContainsKey(ch.Name) ? ch.Name : aliases.Length == 1 ? aliases[0] : null;
             var list = batch.Select(r => (Id: decimal.Parse(r.Id, System.Globalization.CultureInfo.InvariantCulture), Row: r)).ToList();
             var superseded = new HashSet<decimal>();
-            if (!PackageRetrySql.RequiresMovementEvidence(ch.Name) && table is not null && tableInfo.TryGetValue(table, out var info) && info.KeyCol is { } keyCol)
+            if (!PackageRetrySql.RequiresMovementEvidence(ch.Name, movementChannels) && table is not null && tableInfo.TryGetValue(table, out var info) && info.KeyCol is { } keyCol)
             {
                 var values = string.Join(", ", list.Select((_, i) => $"(@d{i})"));
                 var retrySql = PackageRetrySql.MatchWholePackage(table, keyCol, info.Local, info.Remote, values);
