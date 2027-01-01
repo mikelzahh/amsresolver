@@ -10,7 +10,7 @@ public sealed record PackageEntry(string DeliveryId, DateTime Created, DateTime?
 public sealed record PackageLine(string? Event, string? Item, string? Document, bool HasError);
 public sealed record PackageLines(string? Error, IReadOnlyList<PackageLine> Rows, bool Truncated);
 
-public sealed class SqlPackageSource(string connectionString)
+public sealed partial class SqlPackageSource(string connectionString)
 {
     internal static bool TryParseId(string? value, out decimal id) =>
         decimal.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
@@ -22,7 +22,8 @@ public sealed class SqlPackageSource(string connectionString)
                    CAST(CASE WHEN DATALENGTH(body.Text) > 2097152 THEN 1 ELSE 0 END AS bit)
             FROM web.Delivery AS p
             CROSS APPLY (SELECT CONVERT(nvarchar(max), p.Body1) AS Text) AS body
-            WHERE p.ChannelID = @channel AND p.DeliveryID = @delivery;
+            WHERE (p.ChannelID = @channel OR REPLACE(p.ChannelID, N'-', N'_') = REPLACE(@channel, N'-', N'_'))
+              AND p.DeliveryID = @delivery;
             """;
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(token);

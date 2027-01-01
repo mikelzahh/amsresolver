@@ -1,7 +1,10 @@
 # Runtime, imported source and local diagnostics
 /Datagram/
 /Datagram*.7z
+/archive/
+*.local/
 *.local.*
+*.zip
 *.log
 *.db
 *.db-shm
@@ -24,3 +27,7 @@ __pycache__/
 # .NET build outputs
 **/bin/
 **/obj/
+**/.test-dist/
+/verification/build-local*/
+!/verification/*.png
+**/Routes/.history/

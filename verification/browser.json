@@ -1,0 +1,335 @@
+{
+  "browser": "159.0.8154.113",
+  "firstRenderMs": 236,
+  "timing": [
+    445,
+    500,
+    338,
+    298,
+    319
+  ],
+  "checks": [
+    {
+      "name": "overview",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1600,
+      "height": 900,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1440,
+      "height": 900,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1280,
+      "height": 720,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1024,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 768,
+      "height": 1024,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1366,
+      "height": 768,
+      "scale": 1.25,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1366,
+      "height": 768,
+      "scale": 1.5,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "incidents",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "incidents",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "incidents",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "coverage",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "coverage",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "coverage",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "analytics",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "analytics",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "analytics",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "delivery-errors",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "delivery-errors",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "delivery-errors",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "intake",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "intake",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "intake",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "work-order",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "work-order",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "work-order",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "history",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "history",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "history",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "settings",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "settings",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "settings",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "channels",
+      "width": 1920,
+      "height": 1080,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "channels",
+      "width": 1366,
+      "height": 768,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    },
+    {
+      "name": "channels",
+      "width": 390,
+      "height": 844,
+      "scale": 1,
+      "extra": 0,
+      "table": 0
+    }
+  ],
+  "errors": [],
+  "overflow": []
+}

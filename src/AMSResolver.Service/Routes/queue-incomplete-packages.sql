@@ -6,6 +6,7 @@ WITH Overdue AS (
     WHERE p.ChannelID = @channel
         AND p.Created < DATEADD(minute, -@thresholdMinutes, @now)
         AND p.Completed IS NULL
+        AND p.Resolved IS NULL
         AND NULLIF(LTRIM(RTRIM(p.LocalException)), N'') IS NULL
         AND NULLIF(LTRIM(RTRIM(p.ErrText)), N'') IS NULL
 )

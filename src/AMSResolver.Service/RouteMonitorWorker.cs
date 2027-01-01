@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace AMSResolver.Service;
 
 internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource source,
-    IOptions<MonitoringOptions> options, SqlHistoryStore history, ILogger<RouteMonitorWorker> logger)
+    IOptions<MonitoringOptions> options, SqlHistoryStore history, SqlTelemetry telemetry, ILogger<RouteMonitorWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -64,12 +64,15 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
         Func<T, Task> record, CancellationToken token)
     {
         T result;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             result = await read();
+            telemetry.Record(key, watch.ElapsedMilliseconds);
         }
         catch (SourceConnectionException error)
         {
+            telemetry.Record(key, watch.ElapsedMilliseconds, $"SQL {error.SqlNumber}");
             logger.LogWarning("{Rule} source connection failed for {CheckKey}: SQL {Code}", rule, key, error.SqlNumber);
             return;
         }
@@ -78,6 +81,7 @@ internal sealed class RouteMonitorWorker(RouteProfiles profiles, SqlPilotSource 
             var detail = error is SqlException sql
                 ? $"Ошибка SQL-проверки {rule} ({sql.Number})."
                 : $"Некорректная структура результата проверки {rule}.";
+            telemetry.Record(key, watch.ElapsedMilliseconds, detail);
             await history.RecordAsync(new($"{key}/check", "M09", false, detail), token);
             return;
         }

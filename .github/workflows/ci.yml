@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Windows Build, SQL LocalDB Tests & Production Package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: src/AMSResolver.Web/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install frontend dependencies
+        working-directory: src/AMSResolver.Web
+        run: npm ci
+      - name: Restore .NET dependencies
+        run: dotnet restore tests/AMSResolver.Service.Tests/AMSResolver.Service.Tests.csproj
+      - name: Build frontend, run Node & .NET tests (with SQL LocalDB), and verify prod package
+        shell: pwsh
+        env:
+          AMSR_RUN_LOCALDB: '1'
+        run: .\Build-ProductionPackage.ps1 -NoRestore -OutputZip "$RUNNER_TEMP\AMSResolver-ci.zip"

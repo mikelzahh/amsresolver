@@ -10,6 +10,16 @@
     "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
   },
   {
+    "code": "218",
+    "channelId": "218_ORDERFORM-TOIR-GDP",
+    "name": "Заявки на ТМЦ",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "218_ORDERFORM-TOIR-GDP",
+    "errorElement": "ORDERFORM_TOIR_GDP",
+    "keys": { "package": "DeliveryID", "order": "id_orderform", "event": "entityID", "item": "itemID" }
+  },
+  {
     "code": "219",
     "channelId": "219_TMCUSED-TOIR-GDP",
     "name": "Материалы",
@@ -27,6 +37,36 @@
     "rowsSchema": "web",
     "rowsTable": "220_LOGDISCIPLINE-TOIR-GDP",
     "errorElement": "LOGDISCIPLINE_TOIR_GDP",
+    "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
+  },
+  {
+    "code": "401",
+    "channelId": "401_PLAN-TOIR-ASD",
+    "name": "Планы → АСД",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "401_PLAN-TOIR-ASD",
+    "errorElement": "PLAN_TOIR_ASD",
+    "keys": { "package": "DeliveryID", "order": "id_toir", "event": "entityID", "item": "itemID" }
+  },
+  {
+    "code": "501",
+    "channelId": "501_EQUIPMENT-TOIR-ALTAN",
+    "name": "Оборудование → АЛТАН",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "501_EQUIPMENT-TOIR-ALTAN",
+    "errorElement": "EQUIPMENT_TOIR_ALTAN",
+    "keys": { "package": "DeliveryID", "order": "id_equipment", "event": "entityID", "item": "itemID" }
+  },
+  {
+    "code": "502",
+    "channelId": "502_WORKORDER-TOIR-ALTAN",
+    "name": "Наряды → АЛТАН",
+    "queryFile": "datagram-outbound.sql",
+    "rowsSchema": "web",
+    "rowsTable": "502_WORKORDER-TOIR-ALTAN",
+    "errorElement": "WORKORDER_TOIR_ALTAN",
     "keys": { "package": "DeliveryID", "order": "id_wo_toir", "event": "entityID", "item": "itemID" }
   }
 ]

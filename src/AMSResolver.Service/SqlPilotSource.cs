@@ -38,7 +38,7 @@ public sealed record PilotDetail(string Channel, DateOnly From, DateOnly To, str
 public sealed class SqlPilotSource(string connectionString)
 {
     public async Task<PilotDetail> ReadAsync(RouteProfile route, string period, int queryTimeout,
-        CancellationToken token)
+        CancellationToken token, DateTime? monthStart = null, DateTime? monthEnd = null)
     {
         await using var connection = new SqlConnection(connectionString);
         await SqlSourceConnection.OpenAsync(connection, token);
@@ -47,6 +47,8 @@ public sealed class SqlPilotSource(string connectionString)
         command.Parameters.Add("@code", SqlDbType.NVarChar, 30).Value = route.Code;
         command.Parameters.Add("@element", SqlDbType.NVarChar, 100).Value = route.ErrorElement ?? (object)DBNull.Value;
         command.Parameters.Add("@latestPeriod", SqlDbType.Bit).Value = period == "latest";
+        command.Parameters.Add("@monthStart", SqlDbType.Date).Value = (object?)monthStart ?? DBNull.Value;
+        command.Parameters.Add("@monthEnd", SqlDbType.Date).Value = (object?)monthEnd ?? DBNull.Value;
 
         await using var reader = await command.ExecuteReaderAsync(token);
         await ExpectRowAsync(reader, token);

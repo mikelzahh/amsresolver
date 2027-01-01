@@ -1,7 +1,10 @@
 DECLARE @latest datetime = (SELECT MAX(Created) FROM web.Delivery WHERE ChannelID=@channel);
-DECLARE @lastDay date = COALESCE(CASE WHEN @latestPeriod=1 THEN CAST(@latest AS date) END,
-                                 CAST(GETDATE() AS date));
-DECLARE @start date = DATEADD(day,-6,@lastDay), @end date = DATEADD(day,1,@lastDay);
+DECLARE @lastDay date = COALESCE(
+    CASE WHEN @monthEnd IS NOT NULL THEN DATEADD(day, -1, @monthEnd) END,
+    CASE WHEN @latestPeriod=1 THEN CAST(@latest AS date) END,
+    CAST(GETDATE() AS date));
+DECLARE @start date = COALESCE(@monthStart, DATEADD(day, -6, @lastDay));
+DECLARE @end date = COALESCE(@monthEnd, DATEADD(day, 1, @lastDay));
 SELECT @start, @lastDay, @latest;
 
 WITH PackageFacts AS (

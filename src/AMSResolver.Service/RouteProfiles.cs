@@ -12,7 +12,7 @@ public sealed record RouteQueueCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteRunCheck(int ThresholdMinutes, string Sql);
 public sealed record RouteCatalog(IReadOnlyDictionary<string, RouteProfile> Routes, string? Error);
 
-public sealed partial class RouteProfiles(string directory)
+public sealed partial class RouteProfiles(string directory, SqlHistoryStore? historyStore = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -145,7 +145,83 @@ public sealed partial class RouteProfiles(string directory)
         }
     }
 
-    public bool Save(RouteEntry profile, bool create, string revision)
+    public RouteProfile BuildPreviewProfile(RouteEntry profile)
+    {
+        lock (gate)
+        {
+            var json = JsonSerializer.Serialize(new[] { profile }, JsonOptions);
+            var validated = Validate(json);
+            return validated.Values.First();
+        }
+    }
+
+    public IReadOnlyList<ProfileAuditEntry> ReadHistory()
+    {
+        if (historyStore is { Configured: true })
+        {
+            var sqlAudit = historyStore.ReadProfileAuditAsync(CancellationToken.None).GetAwaiter().GetResult();
+            if (sqlAudit is not null)
+                return sqlAudit;
+        }
+
+        lock (gate)
+        {
+            var auditPath = Path.Combine(directory, ".history", "audit.json");
+            if (!File.Exists(auditPath))
+                return [];
+            try
+            {
+                return JsonSerializer.Deserialize<ProfileAuditEntry[]>(File.ReadAllText(auditPath), JsonOptions) ?? [];
+            }
+            catch
+            {
+                return [];
+            }
+        }
+    }
+
+    public bool Rollback(string versionId, string author)
+    {
+        if (string.IsNullOrWhiteSpace(versionId) || versionId.Any(c => !char.IsLetterOrDigit(c) && c is not '-' and not '_'))
+            throw new InvalidDataException("Некорректный идентификатор версии.");
+
+        lock (gate)
+        {
+            string? targetJson = null;
+            if (historyStore is { Configured: true })
+                targetJson = historyStore.ReadProfileSnapshotAsync(versionId, CancellationToken.None).GetAwaiter().GetResult();
+
+            var historyDir = Path.Combine(directory, ".history");
+            if (targetJson is null)
+            {
+                var snapshotPath = Path.Combine(historyDir, versionId + ".json");
+                if (!File.Exists(snapshotPath))
+                    return false;
+                targetJson = File.ReadAllText(snapshotPath);
+            }
+
+            var validated = Validate(targetJson);
+            var path = Path.Combine(directory, "routes.json");
+            var previousJson = File.Exists(path) ? File.ReadAllText(path) : null;
+
+            var temp = Path.Combine(directory, $".routes-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                File.WriteAllText(temp, targetJson);
+                File.Replace(temp, path, null);
+                current = new(validated, null);
+                if (previousJson is not null)
+                    RecordSnapshot(historyDir, previousJson, author, "rollback", versionId, $"Откат к версии {versionId}");
+                return true;
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+        }
+    }
+
+    public bool Save(RouteEntry profile, bool create, string revision, string? author = null)
     {
         lock (gate)
         {
@@ -172,12 +248,56 @@ public sealed partial class RouteProfiles(string directory)
                 File.WriteAllText(temp, updated);
                 File.Replace(temp, path, null);
                 current = new(validated, null);
+                var historyDir = Path.Combine(directory, ".history");
+                RecordSnapshot(historyDir, json, author ?? "Локальный администратор",
+                    create ? "create" : "update", profile.Code ?? "",
+                    create ? $"Создан профиль {profile.Code} · {profile.Name}" : $"Изменён профиль {profile.Code} · {profile.Name}");
                 return true;
             }
             finally
             {
                 File.Delete(temp);
             }
+        }
+    }
+
+    private void RecordSnapshot(string historyDir, string previousJson, string author, string action, string target, string summary)
+    {
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var rev = Revision(previousJson)[..8];
+            var versionId = $"{now:yyyyMMdd_HHmmss}_{rev}";
+            var entry = new ProfileAuditEntry(versionId, now, author, action, target, summary, rev);
+
+            if (historyStore is { Configured: true } &&
+                historyStore.SaveProfileAuditAsync(entry, previousJson, CancellationToken.None).GetAwaiter().GetResult())
+                return;
+
+            Directory.CreateDirectory(historyDir);
+            File.WriteAllText(Path.Combine(historyDir, versionId + ".json"), previousJson);
+
+            var auditPath = Path.Combine(historyDir, "audit.json");
+            var list = File.Exists(auditPath)
+                ? JsonSerializer.Deserialize<List<ProfileAuditEntry>>(File.ReadAllText(auditPath), JsonOptions) ?? []
+                : [];
+            list.Insert(0, entry);
+            if (list.Count > 50)
+            {
+                foreach (var old in list.Skip(50))
+                {
+                    var oldFile = Path.Combine(historyDir, old.VersionId + ".json");
+                    if (File.Exists(oldFile)) File.Delete(oldFile);
+                }
+                list = list.Take(50).ToList();
+            }
+            var temp = auditPath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(list, new JsonSerializerOptions(JsonOptions) { WriteIndented = true }));
+            File.Move(temp, auditPath, overwrite: true);
+        }
+        catch
+        {
+            // Audit snapshot failure must not break saving validated routes.
         }
     }
 
@@ -194,6 +314,8 @@ public sealed partial class RouteProfiles(string directory)
         FinalErrorEntry? ReconciliationCheck);
     public sealed record QueueEntry(string? QueryFile, int ThresholdMinutes);
     public sealed record FinalErrorEntry(string? QueryFile);
+    public sealed record ProfileAuditEntry(string VersionId, DateTimeOffset SavedAtUtc, string Author, string Action,
+        string ProfileCode, string Summary, string Revision);
 
     [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,29}\z")]
     private static partial Regex RouteCode();

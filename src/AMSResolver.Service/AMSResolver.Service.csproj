@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <Version>0.5.0</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -12,7 +13,13 @@
   <ItemGroup>
     <None Update="Routes/**/*.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Routes/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="appsettings*.json" CopyToPublishDirectory="Never" />
+    <Content Update="Routes/.history/**/*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <None Update="Routes/.history/**/*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <Content Include="../AMSResolver.Web/dist/**/*" Link="monitor/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AMSResolver.Service.Tests" />
   </ItemGroup>
 </Project>

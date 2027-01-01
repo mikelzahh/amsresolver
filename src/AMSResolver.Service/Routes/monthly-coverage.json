@@ -1,0 +1,57 @@
+[
+  {
+    "key": "217",
+    "code": "217",
+    "title": "217 · Все наряды",
+    "channelId": "217_WORKORDER-TOIR-GDP",
+    "webSchema": "web",
+    "webTable": "217_WORKORDER-TOIR-GDP",
+    "viewSchema": "web",
+    "viewName": "v217_WORKORDER-TOIR-GDP",
+    "mode": "workOrder"
+  },
+  {
+    "key": "217:closed",
+    "code": "217",
+    "title": "217 · Закрытие нарядов",
+    "channelId": "217_WORKORDER-TOIR-GDP",
+    "webSchema": "web",
+    "webTable": "217_WORKORDER-TOIR-GDP",
+    "viewSchema": "web",
+    "viewName": "v217_WORKORDER-TOIR-GDP",
+    "mode": "workOrderClosed"
+  },
+  {
+    "key": "219",
+    "code": "219",
+    "title": "219 · Списание ТМЦ",
+    "channelId": "219_TMCUSED-TOIR-GDP",
+    "webSchema": "web",
+    "webTable": "219_TMCUSED-TOIR-GDP",
+    "viewSchema": "web",
+    "viewName": "v219_TMCUSED-TOIR-GDP",
+    "mode": "material"
+  },
+  {
+    "key": "220",
+    "code": "220",
+    "title": "220 · Трудозатраты",
+    "channelId": "220_LOGDISCIPLINE-TOIR-GDP",
+    "webSchema": "web",
+    "webTable": "220_LOGDISCIPLINE-TOIR-GDP",
+    "viewSchema": "web",
+    "viewName": "v220_LOGDISCIPLINE-TOIR-GDP",
+    "mode": "labor"
+  },
+  {
+    "key": "502:altan",
+    "code": "502",
+    "title": "502 → 503 · Наряды АЛТАН",
+    "channelId": "502_WORKORDER-TOIR-ALTAN",
+    "webSchema": "web",
+    "webTable": "503_WORKSHIFTREPORT-ALTAN-TOIR",
+    "viewSchema": "web",
+    "viewName": null,
+    "mode": "altanPair"
+  }
+]
